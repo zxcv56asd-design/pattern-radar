@@ -147,7 +147,8 @@ for (const w of watch) {
   if (lastSeen !== today) {                            // 同一天重跑不重複通知
     const ev = E.events(prev, an, prev?.c ?? pc, c, w.alerts);
     // 預設只推播做多訊號（向上突破、站上頸線、突破壓力）＋你自己設的價位提醒；NOTIFY_MODE=all 會連跌破也推播
-    const sendEv = process.env.NOTIFY_MODE === 'all' ? ev : ev.filter(e => e.st === 'up' || e.kind === 'alert');
+    // 偏空型態（上升楔形、M頭、下降通道…）的向上突破不算做多訊號
+    const sendEv = process.env.NOTIFY_MODE === 'all' ? ev : ev.filter(e => e.kind === 'alert' || (e.st === 'up' && (e.kind !== 'pat' || (E.BIAS[e.nm] ?? 0) >= 0)));
     sendEv.forEach(e => msgs.push(`${e.st === 'up' ? '▲ 做多訊號' : '▼'} ${id} ${s.name}：${e.msg}`));
     // 到價提醒觸發後移除，避免每天重複
     if (w.alerts?.length) w.alerts = w.alerts.filter(a => !ev.some(e => e.msg.includes(`觸及 ${fmt(a.p)}`)));

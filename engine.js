@@ -1,7 +1,7 @@
 /* 型態雷達：型態辨識引擎（App 與每日排程共用） */
 (function(g){
-const BIAS={'上升三角形':1,'下降三角形':-1,'對稱三角形':0,'上升楔形':-1,'下降楔形':1,'上升通道':1,'下降通道':-1,'箱型整理':0,'平行通道':0,'擴散喇叭形':0,'收斂整理':0,'雙重頂（M頭）':-1,'雙重底（W底）':1,'頭肩頂':-1,'頭肩底':1};
-const DESC={'上升三角形':'壓力水平、低點墊高，買盤逐步推進。','下降三角形':'支撐水平、高點下移，賣壓逐步加重。','對稱三角形':'高點降低、低點墊高，多空收斂等待表態。','上升楔形':'兩線同步上揚但下緣較陡，漲勢動能衰退。','下降楔形':'兩線同步下跌但上緣較陡，跌勢趨緩。','上升通道':'高低點平行墊高的上升趨勢。','下降通道':'高低點平行下移的下降趨勢。','箱型整理':'在水平區間內來回，等待突破。','平行通道':'上下緣大致平行的區間走勢。','擴散喇叭形':'高點更高、低點更低，波動放大、方向不明。','收斂整理':'波動收窄，方向尚未明確。','雙重頂（M頭）':'兩次觸及相近高點後回落，跌破頸線確認。','雙重底（W底）':'兩次觸及相近低點後反彈，站上頸線確認。','頭肩頂':'中間高點最高、兩肩相近，跌破頸線確認。','頭肩底':'中間低點最低、兩肩相近，站上頸線確認。'};
+const BIAS={'上升三角形':1,'下降三角形':-1,'對稱三角形':0,'上升楔形':-1,'下降楔形':1,'上升通道':1,'下降通道':-1,'箱型整理':0,'平行通道':0,'擴散喇叭形':0,'上升趨勢':1,'下降趨勢':-1,'收斂整理':0,'雙重頂（M頭）':-1,'雙重底（W底）':1,'頭肩頂':-1,'頭肩底':1};
+const DESC={'上升趨勢':'高低點都在墊高、但振幅擴大的上升走勢。','下降趨勢':'高低點都在下移、跌勢加速，突破下降趨勢線只代表跌深反彈。','上升三角形':'壓力水平、低點墊高，買盤逐步推進。','下降三角形':'支撐水平、高點下移，賣壓逐步加重。','對稱三角形':'高點降低、低點墊高，多空收斂等待表態。','上升楔形':'兩線同步上揚但下緣較陡，漲勢動能衰退。','下降楔形':'兩線同步下跌但上緣較陡，跌勢趨緩。','上升通道':'高低點平行墊高的上升趨勢。','下降通道':'高低點平行下移的下降趨勢。','箱型整理':'在水平區間內來回，等待突破。','平行通道':'上下緣大致平行的區間走勢。','擴散喇叭形':'高點更高、低點更低，波動放大、方向不明。','收斂整理':'波動收窄，方向尚未明確。','雙重頂（M頭）':'兩次觸及相近高點後回落，跌破頸線確認。','雙重底（W底）':'兩次觸及相近低點後反彈，站上頸線確認。','頭肩頂':'中間高點最高、兩肩相近，跌破頸線確認。','頭肩底':'中間低點最低、兩肩相近，站上頸線確認。'};
 function atr(b,n=14){let s=0,m=0;for(let i=Math.max(1,b.length-n);i<b.length;i++){const p=b[i-1].c;s+=Math.max(b[i].h-b[i].l,Math.abs(b[i].h-p),Math.abs(b[i].l-p));m++}return s/Math.max(m,1)}
 function pivots(b,k,from){const H=[],L=[];for(let i=Math.max(k,from);i<b.length-k;i++){let h=1,l=1;for(let j=i-k;j<=i+k;j++){if(b[j].h>b[i].h)h=0;if(b[j].l<b[i].l)l=0}if(h)H.push({i,p:b[i].h});if(l)L.push({i,p:b[i].l})}return{H,L}}
 function fit(P){const n=P.length;let sx=0,sy=0,sxx=0,sxy=0;for(const q of P){sx+=q.i;sy+=q.p;sxx+=q.i*q.i;sxy+=q.i*q.p}const d=n*sxx-sx*sx,m=d?(n*sxy-sx*sy)/d:0,c=(sy-m*sx)/n;return{m,c,at:i=>m*i+c}}
@@ -23,11 +23,17 @@ function analyze(b,o){const S=o||{k:3,look:40};const N=b.length;if(N<20)return{p
  if(hs.length>=2&&ls.length>=2){const u=fit(hs),l=fit(ls),x0=Math.min(hs[0].i,ls[0].i),x1=N-1,w0=u.at(x0)-l.at(x0),w1=u.at(x1)-l.at(x1);
   if(w0>0&&w1>0){const su=u.m/c*100,sl=l.m/c*100,f=.05,uF=Math.abs(su)<f,lF=Math.abs(sl)<f,ra=w1/w0;let nm;
    if(ra<.72)nm=uF&&sl>f?'上升三角形':lF&&su<-f?'下降三角形':su<-f&&sl>f?'對稱三角形':su>0&&sl>0?'上升楔形':su<0&&sl<0?'下降楔形':'收斂整理';
-   else if(ra>1.35)nm='擴散喇叭形';else nm=su>f&&sl>f?'上升通道':su<-f&&sl<-f?'下降通道':uF&&lF?'箱型整理':'平行通道';
+   else if(ra>1.35)nm=su>f&&sl<-f?'擴散喇叭形':su<0&&sl<0?'下降趨勢':su>0&&sl>0?'上升趨勢':'擴散喇叭形';else nm=su>f&&sl>f?'上升通道':su<-f&&sl<-f?'下降通道':uF&&lF?'箱型整理':'平行通道';
    const res=[...hs.map(q=>Math.abs(q.p-u.at(q.i))),...ls.map(q=>Math.abs(q.p-l.at(q.i)))].reduce((a,v)=>a+v,0)/(hs.length+ls.length)/A;
    const conf=Math.round(Math.max(30,Math.min(95,100-res*45-(hs.length+ls.length<6?12:0)))),U=u.at(x1),D=l.at(x1),ap=u.m!==l.m?(l.c-u.c)/(u.m-l.m):Infinity;
-   out.pats.push({type:'tr',nm,u,l,x0,hs,ls,U,D,conf,st:c>U+.15*A?'up':c<D-.15*A?'dn':'in',pos:(c-D)/(U-D),apex:ra<.72&&ap>x1&&ap<x1+200?Math.round(ap-x1):null})}}
+   if(conf>=55&&D>0&&U<c*1.35&&D>c*.65)out.pats.push({type:'tr',nm,u,l,x0,hs,ls,U,D,conf,st:c>U+.15*A?'up':c<D-.15*A?'dn':'in',pos:(c-D)/(U-D),apex:ra<.72&&ap>x1&&ap<x1+200?Math.round(ap-x1):null})}}
  classic(b,pv,out,c);
+ // 成交量確認：當天量 ÷ 前 20 日均量（指數沒有成交量則不檢查）
+ const vs=b.slice(Math.max(0,N-21),N-1).map(q=>q.v).filter(v=>v>0),va=vs.length?vs.reduce((a,v)=>a+v,0)/vs.length:0;
+ out.vr=va&&b[N-1].v>0?b[N-1].v/va:null;
+ for(const p of out.pats){p.vr=out.vr;p.ok=p.st!=='in'&&(out.vr==null||out.vr>=1.3)}
+ // 同一檔同時有向上突破與向下跌破 → 訊號矛盾，不推播
+ const ds=new Set(out.pats.filter(p=>p.st!=='in').map(p=>p.st));out.conflict=ds.has('up')&&ds.has('dn');
  const all=pivots(b,S.k,0),ps=[...all.H,...all.L].map(q=>q.p).sort((x,y)=>x-y),tol=Math.max(A*.6,c*.006),cl=[];
  for(const p of ps){const g=cl[cl.length-1];if(g&&p-g.last<=tol){g.s+=p;g.n++;g.last=p}else cl.push({s:p,n:1,last:p})}
  const lv=cl.filter(g=>g.n>=2).map(g=>({p:g.s/g.n,n:g.n}));
@@ -37,8 +43,9 @@ function analyze(b,o){const S=o||{k:3,look:40};const N=b.length;if(N<20)return{p
 const STT=p=>p.st==='up'?(p.type==='tr'?'向上突破':'站上頸線'):p.st==='dn'?(p.type==='tr'?'向下跌破':'跌破頸線'):'';
 /* 比較前後兩次分析，找出值得通知的事件 */
 function events(prev,an,pc,c,alerts){const E=[],f=x=>x>=1000?x.toFixed(0):x>=100?x.toFixed(1):x.toFixed(2);
- if(prev){for(const p of an.pats){const o=prev.pats&&prev.pats[p.nm];if(o==='in'&&p.st!=='in'){let x='';if(p.st==='up'){const h=Math.abs(p.U-p.D),stop=p.type==='tr'?p.D:Math.min(p.U,p.D);x=p.type==='tr'?`；跌破 ${f(stop)} 型態失效`:`；目標約 ${f(p.U+h)}，跌破頸線 ${f(p.U)} 失效`}E.push({st:p.st,kind:'pat',msg:`${p.nm}${STT(p)}，收 ${f(c)}${x}`})}}
-  for(const l of prev.lv||[]){if(l.k==='R'&&pc<=l.p&&c>l.p)E.push({st:'up',kind:'lv',msg:`突破壓力 ${f(l.p)}（觸及 ${l.n} 次）`});if(l.k==='S'&&pc>=l.p&&c<l.p)E.push({st:'dn',kind:'lv',msg:`跌破支撐 ${f(l.p)}（觸及 ${l.n} 次）`})}}
+ const vt=an.vr!=null?`，量增 ${an.vr.toFixed(1)} 倍`:'';
+ if(prev){for(const p of an.pats){const o=prev.pats&&prev.pats[p.nm];if(o==='in'&&p.st!=='in'&&p.ok&&!an.conflict){let x='';if(p.st==='up'){const h=Math.abs(p.U-p.D),stop=p.type==='tr'?p.D:Math.min(p.U,p.D);x=p.type==='tr'?`；跌破 ${f(stop)} 型態失效`:`；目標約 ${f(p.U+h)}，跌破頸線 ${f(p.U)} 失效`}E.push({st:p.st,kind:'pat',nm:p.nm,msg:`${p.nm}${STT(p)}，收 ${f(c)}${vt}${x}`})}}
+  for(const l of prev.lv||[]){if(l.k==='R'&&pc<=l.p&&c>l.p&&(an.vr==null||an.vr>=1.3))E.push({st:'up',kind:'lv',msg:`突破壓力 ${f(l.p)}（觸及 ${l.n} 次）${vt}`});if(l.k==='S'&&pc>=l.p&&c<l.p)E.push({st:'dn',kind:'lv',msg:`跌破支撐 ${f(l.p)}（觸及 ${l.n} 次）`})}}
  for(const a of alerts||[]){const hit=a.dir==='up'?(pc==null||pc<a.p)&&c>=a.p:(pc==null||pc>a.p)&&c<=a.p;if(hit)E.push({st:a.dir,kind:'alert',msg:`價位提醒：${a.dir==='up'?'向上':'向下'}觸及 ${f(a.p)}`})}
  return E}
 const snap=an=>({pats:Object.fromEntries(an.pats.map(p=>[p.nm,p.st])),lv:an.lv.map(l=>({k:l.k,p:l.p,n:l.n}))});
