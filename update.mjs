@@ -32,6 +32,7 @@ const W = read('watchlist.json', { stocks: [] });
 const D = read('data.json', { updated: null, stocks: {} });
 const ST = read('state.json', {});
 const watch = (W.stocks || []).filter(w => /^([0-9A-Z]{2,8}|TAIEX)$/.test(String(w.id)));
+watch.forEach(w => { w.id = String(w.id); });
 const rowsOf = id => {
   const m = new Map();
   for (const r of (D.stocks[id]?.b || [])) m.set(r.slice(0, 10), r);
@@ -56,6 +57,25 @@ async function month(id, y, m) {
   return out;
 }
 
+// 上櫃股票（櫃買中心）：先試新版網址，失敗再試舊版
+async function monthOTC(id, y, m) {
+  let j = await getJSON(`https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code=${id}&date=${y}/${pad(m)}/01&response=json`, 2);
+  let rows = j?.tables?.[0]?.data, src = 'new';
+  if (!Array.isArray(rows)) {
+    j = await getJSON(`https://www.tpex.org.tw/web/stock/aftertrading/daily_trading_info/st43_result.php?l=zh-tw&d=${y - 1911}/${pad(m)}&stkno=${id}`, 2);
+    rows = j?.aaData; src = 'old';
+  }
+  if (!Array.isArray(rows)) { console.log(`  ${id} 櫃買 ${y}/${m}: 沒有資料`, j ? Object.keys(j).join(',') : 'null'); return []; }
+  const out = [];
+  for (const r of rows) {
+    const ds = String(r[0]).replace(/[^\d/]/g, ''); if (!/^\d{2,3}\/\d{1,2}\/\d{1,2}$/.test(ds)) continue;
+    const o = num(r[3]), h = num(r[4]), l = num(r[5]), c = num(r[6]), v = Math.round(num(r[1]));
+    if ([o, h, l, c].every(Number.isFinite) && c > 0) out.push(`${rocToIso(ds)},${o},${h},${l},${c},${v || 0}`);
+  }
+  console.log(`  ${id} 櫃買(${src}) ${y}/${m}: ${out.length} 根`);
+  return out;
+}
+
 const now = new Date(Date.now() + 8 * 3600e3); // 台北時間
 const log = [];
 for (const w of watch) {
@@ -65,15 +85,27 @@ for (const w of watch) {
   for (let i = n - 1; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); months.push([d.getUTCFullYear(), d.getUTCMonth() + 1]); }
   // 本月初的前幾天也順便補上個月月底
   if (n === 1 && now.getUTCDate() <= 5) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)); months.unshift([d.getUTCFullYear(), d.getUTCMonth() + 1]); }
-  let got = 0;
-  for (const [y, m] of months) {
-    const list = await month(id, y, m);
-    list.forEach(r => rows.set(r.slice(0, 10), r)); got += list.length;
-    await sleep(3500);                                // 證交所會擋太密集的請求
+  let got = 0, mkt = D.stocks[id]?.mkt || 'tse';
+  if (mkt === 'tse') {
+    for (const [y, m] of months) {
+      const list = await month(id, y, m);
+      list.forEach(r => rows.set(r.slice(0, 10), r)); got += list.length;
+      await sleep(3500);                              // 證交所會擋太密集的請求
+    }
+    if (!got && !rows.size && id !== 'TAIEX') mkt = 'otc';   // 上市查不到，改試上櫃
   }
-  log.push(`${id}: 抓到 ${got} 根`);
+  if (mkt === 'otc') {
+    const ms = rows.size < 60 ? (() => { const a = []; for (let i = MONTHS - 1; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); a.push([d.getUTCFullYear(), d.getUTCMonth() + 1]); } return a; })() : months;
+    for (const [y, m] of ms) {
+      const list = await monthOTC(id, y, m);
+      list.forEach(r => rows.set(r.slice(0, 10), r)); got += list.length;
+      await sleep(2500);
+    }
+  }
+  log.push(`${id}${mkt === 'otc' ? '（上櫃）' : ''}: 抓到 ${got} 根`);
   const b = [...rows.values()].sort().slice(-KEEP);
-  D.stocks[id] = { name: w.name || D.stocks[id]?.name || id, b };
+  const nm = (w.name && w.name !== id ? w.name : '') || D.stocks[id]?.name || id;
+  D.stocks[id] = { name: nm, b, ...(mkt === 'otc' && b.length ? { mkt } : {}) };
 }
 
 // 備援：整個市場當日收盤（一次請求），補上 STOCK_DAY 沒抓到的最新一天
@@ -87,6 +119,16 @@ if (Array.isArray(all)) {
     if (!s.b.some(r => r.startsWith(iso))) { s.b.push(`${iso},${o},${h},${l},${c},${v || 0}`); s.b.sort(); }
     if (!s.name || s.name === q.Code) s.name = q.Name;
   }
+}
+const needName = watch.filter(w => D.stocks[w.id]?.mkt === 'otc' && D.stocks[w.id].name === String(w.id));
+if (needName.length) {
+  const q = await getJSON('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes', 2);
+  if (Array.isArray(q)) for (const w of needName) { const r = q.find(x => x.SecuritiesCompanyCode === String(w.id)); if (r?.CompanyName) D.stocks[w.id].name = r.CompanyName; }
+}
+for (const w of watch) {
+  const s = D.stocks[w.id]; if (!s) continue;
+  s.name = String(s.name).replace(/[*＊]+$/, '').trim() || String(w.id);
+  if (!w.name || w.name === String(w.id) || /[*＊]$/.test(w.name)) w.name = s.name;   // 清單也補上正確名稱
 }
 
 // 分析與通知

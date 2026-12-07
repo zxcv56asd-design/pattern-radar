@@ -90,7 +90,7 @@ GitHub 專案 → Actions 分頁 → 左邊點 update → Run workflow。
 
 **推播比 15:20 晚**：GitHub 的排程高峰時會延遲，偶爾晚幾十分鐘。
 
-**上櫃股票**：目前只支援上市股票與 ETF。
+**上櫃股票**：支援。程式先查證交所，查不到會自動改查櫃買中心。
 
 **清單是公開的**：Public 專案別人看得到你的 watchlist.json。介意的話可改用付費的 GitHub Pro 開私人專案。
 
