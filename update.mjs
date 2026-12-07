@@ -31,10 +31,11 @@ async function getJSON(url, tries = 3) {
 const W = read('watchlist.json', { stocks: [] });
 const D = read('data.json', { updated: null, stocks: {} });
 const ST = read('state.json', {});
-const watch = (W.stocks || []).filter(w => /^([0-9A-Z]{2,8}|TAIEX)$/.test(String(w.id)));
+const watch = (W.stocks || []).slice().filter(w => /^([0-9A-Z]{2,8}|TAIEX)$/.test(String(w.id)));
 watch.forEach(w => { w.id = String(w.id); });
 // App 新增股票時只抓那幾檔（ONLY=2881,6274），其餘不動，速度快很多
 const ONLY = new Set(String(process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean));
+if (!watch.some(w => w.id === 'TAIEX')) watch.unshift({ id: 'TAIEX', name: '加權指數', hidden: true });  // 大盤一定要抓，用來判斷多空
 const todo = ONLY.size ? watch.filter(w => ONLY.has(w.id)) : watch;
 const GAP = ONLY.size ? 1200 : 3500;
 const rowsOf = id => {
@@ -136,10 +137,19 @@ for (const w of watch) {
 }
 
 // 分析與通知
-const msgs = [];
+const toBars = s => s.b.map(r => { const [t, o, h, l, c, v] = r.split(','); return { t, o: +o, h: +h, l: +l, c: +c, v: +v }; });
+const MB = D.stocks.TAIEX ? toBars(D.stocks.TAIEX) : null, MK = MB ? E.market(MB) : null;
+const FILTER = process.env.MARKET_FILTER !== 'off';
+const msgs = [], head = [];
+if (MK) {
+  D.market = MK;
+  const was = ST.__market?.regime;
+  if (was && was !== MK.regime) head.push(`大盤轉為「${MK.label}」：${MK.why}（加權 ${fmt(MK.c)}）`);
+  ST.__market = { regime: MK.regime, date: MK.date };
+}
 for (const w of watch) {
   const id = String(w.id), s = D.stocks[id]; if (!s || !s.b.length) continue;
-  const bars = s.b.map(r => { const [t, o, h, l, c, v] = r.split(','); return { t, o: +o, h: +h, l: +l, c: +c, v: +v }; });
+  const bars = toBars(s);
   const N = bars.length, c = bars[N - 1].c, pc = N > 1 ? bars[N - 2].c : null;
   s.prev = pc;
   const an = E.analyze(bars, OPT), prev = ST[id];
@@ -149,17 +159,24 @@ for (const w of watch) {
     // 預設只推播做多訊號（向上突破、站上頸線、突破壓力）＋你自己設的價位提醒；NOTIFY_MODE=all 會連跌破也推播
     // 偏空型態（上升楔形、M頭、下降通道…）的向上突破不算做多訊號
     const sendEv = process.env.NOTIFY_MODE === 'all' ? ev : ev.filter(e => e.kind === 'alert' || (e.st === 'up' && (e.kind !== 'pat' || (E.BIAS[e.nm] ?? 0) >= 0)));
-    sendEv.forEach(e => msgs.push(`${e.st === 'up' ? '▲ 做多訊號' : '▼'} ${id} ${s.name}：${e.msg}`));
+    const r = id === 'TAIEX' ? null : E.rs(bars, MB);
+    const rsT = r == null ? '' : `；${r >= 0 ? '強於' : '弱於'}大盤 ${r >= 0 ? '+' : ''}${r.toFixed(1)}%`;
+    // 大盤空頭時暫停做多訊號（價位提醒照常）；盤整時照推但加註
+    const longEv = sendEv.filter(e => e.kind !== 'alert' && e.st === 'up'), other = sendEv.filter(e => !longEv.includes(e));
+    const blocked = FILTER && MK?.regime === 'bear' && id !== 'TAIEX';
+    if (blocked && longEv.length) console.log(`${id} 有 ${longEv.length} 則做多訊號，但大盤空頭，暫不推播`);
+    (blocked ? other : sendEv).forEach(e => msgs.push(`${e.st === 'up' ? '▲ 做多訊號' : '▼'} ${id} ${s.name}：${e.msg}${e.kind !== 'alert' ? rsT : ''}${MK?.regime === 'range' && e.kind !== 'alert' && e.st === 'up' ? '（大盤盤整，建議降低部位）' : ''}`));
     // 到價提醒觸發後移除，避免每天重複
     if (w.alerts?.length) w.alerts = w.alerts.filter(a => !ev.some(e => e.msg.includes(`觸及 ${fmt(a.p)}`)));
   }
   ST[id] = { ...E.snap(an), c, date: today };
 }
-for (const id of Object.keys(D.stocks)) if (!watch.some(w => String(w.id) === id)) delete D.stocks[id];
+for (const id of Object.keys(D.stocks)) if (id !== 'TAIEX' && !watch.some(w => String(w.id) === id)) delete D.stocks[id];
 D.updated = Object.values(D.stocks).map(s => s.b.at(-1)?.slice(0, 10)).filter(Boolean).sort().at(-1) || D.updated;
 
 fs.writeFileSync('data.json', JSON.stringify(D));
 fs.writeFileSync('state.json', JSON.stringify(ST));
+W.stocks = (W.stocks || []).filter(w => !w.hidden);
 fs.writeFileSync('watchlist.json', JSON.stringify(W, null, 1) + '\n');
 console.log(log.join('\n'));
 
@@ -176,7 +193,8 @@ async function notify(title, text) {
     console.log('telegram', r.status);
   }
 }
+const mkLine = MK ? `大盤${MK.label}（加權 ${fmt(MK.c)}，${MK.why}）` : '';
 if (ONLY.size) console.log('只抓新增股票，不推播');
-else if (msgs.length) await notify(`型態雷達 ${D.updated}：${msgs.length} 則做多訊號`, msgs.join('\n'));
-else if (process.env.NOTIFY_QUIET === '1') await notify(`型態雷達 ${D.updated}`, '今天沒有新的突破或跌破。');
+else if (msgs.length || head.length) await notify(`型態雷達 ${D.updated}：${msgs.length} 則訊號`, [...head, mkLine, ...msgs].filter(Boolean).join('\n'));
+else if (process.env.NOTIFY_QUIET === '1') await notify(`型態雷達 ${D.updated}`, `${mkLine}\n今天沒有新的做多訊號。`);
 console.log(msgs.length ? msgs.join('\n') : '沒有新訊號');

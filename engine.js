@@ -48,6 +48,16 @@ function events(prev,an,pc,c,alerts){const E=[],f=x=>x>=1000?x.toFixed(0):x>=100
   for(const l of prev.lv||[]){if(l.k==='R'&&pc<=l.p&&c>l.p&&(an.vr==null||an.vr>=1.3))E.push({st:'up',kind:'lv',msg:`突破壓力 ${f(l.p)}（觸及 ${l.n} 次）${vt}`});if(l.k==='S'&&pc>=l.p&&c<l.p)E.push({st:'dn',kind:'lv',msg:`跌破支撐 ${f(l.p)}（觸及 ${l.n} 次）`})}}
  for(const a of alerts||[]){const hit=a.dir==='up'?(pc==null||pc<a.p)&&c>=a.p:(pc==null||pc>a.p)&&c<=a.p;if(hit)E.push({st:a.dir,kind:'alert',msg:`價位提醒：${a.dir==='up'?'向上':'向下'}觸及 ${f(a.p)}`})}
  return E}
+/* 大盤多空：收盤價、月線（20日）、季線（60日）與月線方向 */
+function market(b){const N=b.length;if(N<60)return null;const ma=(n,e=N)=>{let x=0;for(let i=e-n;i<e;i++)x+=b[i].c;return x/n};
+ const c=b[N-1].c,m20=ma(20),m60=ma(60),m20p=ma(20,N-5),up=m20>m20p;let regime,why;
+ if(c>m20&&m20>m60&&up){regime='bull';why='站上月線與季線，月線上揚'}
+ else if(c<m20&&m20<m60&&!up){regime='bear';why='跌破月線與季線，月線下彎'}
+ else{regime='range';why=c>m20?'站上月線，但均線尚未轉多':'跌破月線，但尚未確認空頭'}
+ return{regime,why,c,m20,m60,date:String(b[N-1].t).slice(0,10),label:{bull:'多頭',bear:'空頭',range:'盤整'}[regime]}}
+/* 相對強弱：個股近 n 日漲跌 − 大盤近 n 日漲跌（依日期對齊） */
+function rs(b,mb,n=20){if(!mb||b.length<n+1)return null;const k=x=>x.t instanceof Date?`${x.t.getFullYear()}-${String(x.t.getMonth()+1).padStart(2,'0')}-${String(x.t.getDate()).padStart(2,'0')}`:String(x.t).slice(0,10),m=new Map(mb.map(q=>[k(q),q.c]));
+ const e=b[b.length-1],s=b[b.length-1-n],me=m.get(k(e)),ms=m.get(k(s));if(!me||!ms)return null;return(e.c/s.c-me/ms)*100}
 const snap=an=>({pats:Object.fromEntries(an.pats.map(p=>[p.nm,p.st])),lv:an.lv.map(l=>({k:l.k,p:l.p,n:l.n}))});
-g.Engine={analyze,events,snap,BIAS,DESC};
+g.Engine={analyze,events,snap,market,rs,BIAS,DESC};
 })(typeof window!=='undefined'?window:globalThis);

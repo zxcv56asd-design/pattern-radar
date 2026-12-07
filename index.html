@@ -42,6 +42,7 @@ h1{font-size:clamp(32px,4.4vw,46px);font-weight:700}.hd p{margin:6px 0 0}
 .addrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}.addrow .af{flex:1 1 380px;max-width:560px}.addrow #addMsg{font-size:14px}
 .btn.ghost{background:none}.undo{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:14px}.undo[hidden]{display:none}
 @media(max-width:600px){h1{font-size:28px}.hd .hrow>div>p,.src .mu,#note{display:none}.hd .hrow{flex-wrap:nowrap;align-items:center}.src{flex-direction:row;align-items:center;gap:8px}.src .btn.sm{margin:0}.addrow .af input{flex:1 1 110px}.chips{padding-top:10px}}
+.mkt{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:14px;background:var(--pn);border:1px solid var(--ln)}.mkt[hidden]{display:none}.mkt b{font-size:18px}.mkt.bull{border-color:var(--up)}.mkt.bear{border-color:var(--dn)}
 .warn{font-size:14px;background:color-mix(in srgb,var(--pt) 12%,transparent);border-radius:10px;padding:8px 10px;margin:0 0 10px}
 </style>
 <header class="band hd">
@@ -76,7 +77,7 @@ h1{font-size:clamp(32px,4.4vw,46px);font-weight:700}.hd p{margin:6px 0 0}
 .cal{list-style:none;padding:0;margin:8px 0 0;font-size:14px}.cal li{display:flex;justify-content:space-between;align-items:center}
 .x{min-width:44px;min-height:40px;border:0;background:none;color:var(--mu);cursor:pointer;font-size:18px}
 </style>
-<main class="band" style="padding-top:4px"><div class="wrap grid">
+<main class="band" style="padding-top:4px"><div class="wrap mkt" id="mkt" hidden></div><div class="wrap grid">
  <section class="card">
   <div class="qt"><div><h2 id="qName"></h2><button class="x rm" id="rmBtn" type="button">從清單移除</button><div class="px"><b id="qPx"></b> <span id="qChg"></span></div></div><div class="ro mu" id="ro"></div></div>
   <div class="fig" id="fig"><canvas id="cv" aria-label="K線圖與自動型態線"></canvas><div class="empty" id="empty" hidden></div></div>
@@ -267,7 +268,7 @@ function tipFor(p){const U=fmt(p.U),D=fmt(p.D),bi=BIAS[p.nm];
 function gaps(b){const g=[];for(let i=1;i<b.length;i++)if((b[i].t-b[i-1].t)/864e5>6)g.push([b[i-1].t,b[i].t]);return g}
 function renderSide(){const d=DB[S.sel];if(!d){$('#pat').innerHTML=$('#lv').innerHTML=$('#cal').innerHTML='';return}const an=d.an,few=d.bars.length<20;
  const gp=gaps(d.bars).map(([a,b])=>`${md(a)} 到 ${md(b)} 之間`).join('、');
- $('#pat').innerHTML=(an.conflict?'<p class="warn">訊號矛盾：同時出現向上突破與向下跌破，方向不明，這檔不會推播。</p>':'')+(gp?`<p class="warn">K線有缺漏（${gp}），型態可能失真。可在圖下方貼上補齊。</p>`:'')+(few?'<p class="mu">K線不足 20 根，無法辨識型態。</p>':an.pats.length?an.pats.map(p=>{const bi=BIAS[p.nm]??0;return`<div class="pc"><div class="ph"><b>${p.nm}</b><span class="bias b${bi}">${bi>0?'偏多':bi<0?'偏空':'中性'}</span></div><p class="mu">${DESC[p.nm]}</p><dl>
+ const r=rsOf(d);$('#pat').innerHTML=(r!=null?`<p class="tip" style="margin:0 0 10px">近 20 日${r>=0?'強於':'弱於'}大盤 <b class="${r>=0?'up':'dn'}">${r>=0?'+':''}${r.toFixed(1)}%</b>${r<0&&MKT&&MKT.regime!=='bull'?'，大盤偏弱時弱勢股宜避開':''}</p>`:'')+(an.conflict?'<p class="warn">訊號矛盾：同時出現向上突破與向下跌破，方向不明，這檔不會推播。</p>':'')+(gp?`<p class="warn">K線有缺漏（${gp}），型態可能失真。可在圖下方貼上補齊。</p>`:'')+(few?'<p class="mu">K線不足 20 根，無法辨識型態。</p>':an.pats.length?an.pats.map(p=>{const bi=BIAS[p.nm]??0;return`<div class="pc"><div class="ph"><b>${p.nm}</b><span class="bias b${bi}">${bi>0?'偏多':bi<0?'偏空':'中性'}</span></div><p class="mu">${DESC[p.nm]}</p><dl>
   <dt>${p.type==='tr'?'上緣':p.dir>0?'高點':'頸線'}</dt><dd>${fmt(p.U)}</dd><dt>${p.type==='tr'?'下緣':p.dir>0?'頸線':'低點'}</dt><dd>${fmt(p.D)}</dd>
   <dt>狀態</dt><dd class="${p.st==='up'?'st-up':p.st==='dn'?'st-dn':''}">${stTxt(p)}</dd>${p.st!=='in'?`<dt>成交量</dt><dd class="${p.ok?'':'mu'}">${p.vr==null?'指數不看量':`${p.vr.toFixed(1)} 倍均量 · ${p.ok?'有效':'量能不足'}`}</dd>`:''}${p.apex!=null?`<dt>收斂點</dt><dd>約 ${p.apex} 根K棒後</dd>`:''}${p.conf?`<dt>貼合度</dt><dd>${p.conf}%</dd>`:''}</dl><p class="tip">${tipFor(p)}</p></div>`}).join(''):'<p class="mu">回看區間內沒有清楚的型態，可調整靈敏度或回看長度。</p>');
  $('#lv').innerHTML=an.lv.length?an.lv.map(l=>`<div class="lvr"><span>${l.k==='R'?'壓力':'支撐'}　<b>${fmt(l.p)}</b></span><span class="mu">觸及 ${l.n} 次 · 距離 ${sgn((l.p/lastB(d).c-1)*100)}</span></div>`).join(''):(few?'<p class="mu">K線不足。</p>':'<p class="mu">尚無觸及兩次以上的價位。</p>');
@@ -277,11 +278,15 @@ function renderQuote(){const d=DB[S.sel];$('#rmBtn').hidden=!d;$('#impT').textCo
  const v=chgD(d);$('#qName').textContent=`${d.tk.id} ${d.tk.name}`;$('#qPx').textContent=pxD(d);$('#qChg').textContent=sgn(v);$('#qChg').className=cls(v);readout()}
 function renderScan(){$('#scan').innerHTML=all().map(d=>{const p=d.an.pats[0],v=chgD(d);return`<tr data-id="${esc(d.tk.id)}" class="${d.tk.id===S.sel?'on':''}"><td><b>${esc(d.tk.id)}</b> ${esc(d.tk.name)}</td><td class="n">${pxD(d)}</td><td class="n ${cls(v)}">${sgn(v)}</td><td>${p?p.nm:`<span class="mu">${d.bars.length<20?`K線不足（${d.bars.length} 根）`:'無明顯型態'}</span>`}</td><td class="${d.an.conflict?'mu':p&&p.st==='up'?'st-up':p&&p.st==='dn'?'st-dn':'mu'}">${d.an.conflict?'訊號矛盾':p?stTxt(p)+(p.st!=='in'&&!p.ok?'（量不足）':''):''}</td><td class="n"><button class="x del" data-del="${esc(d.tk.id)}" aria-label="從清單刪除 ${esc(d.tk.id)}">×</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mu">清單是空的，在上方新增股票。</td></tr>'}
 function renderAlerts(){const L=[];for(const d of all()){if(!d.bars.length)continue;const c=lastB(d).c,t=d.tk;
-  if(d.an.conflict)L.push([t,'訊號矛盾（同時有突破與跌破），方向不明','mu']);else d.an.pats.forEach(p=>{if(p.st!=='in')L.push([t,`${p.nm}：${stTxt(p)}${p.ok?'':'（量能不足，待確認）'}`,p.st])});
+  if(d.an.conflict)L.push([t,'訊號矛盾（同時有突破與跌破），方向不明','mu']);else d.an.pats.forEach(p=>{if(p.st!=='in')L.push([t,`${p.nm}：${stTxt(p)}${p.ok?'':'（量能不足，待確認）'}${p.st==='up'&&MKT&&MKT.regime==='bear'&&t.id!=='TAIEX'?'（大盤空頭，不推播）':''}`,p.st])});
   d.an.lv.forEach(l=>{const g=(l.p/c-1)*100;if(Math.abs(g)<1.5)L.push([t,`接近${l.k==='R'?'壓力':'支撐'} ${fmt(l.p)}（${sgn(g)}）`,l.k==='R'?'up':'dn'])});
   S.custom.filter(a=>a.id===t.id&&(a.dir==='up'?c>=a.p:c<=a.p)).forEach(a=>L.push([t,`價位提醒 ${fmt(a.p)} 已觸及`,a.dir]))}
  $('#al').innerHTML=L.length?L.map(([t,m,st])=>`<li><b>${esc(t.id)} ${esc(t.name)}</b><br><span class="${st==='up'?'st-up':st==='dn'?'st-dn':'mu'}">${esc(m)}</span></li>`).join(''):'<li class="mu">目前沒有突破、跌破或接近支撐壓力的個股。</li>'}
-function renderAll(){if(!DB[S.sel])S.sel=ORD[0]||null;renderChips();renderQuote();renderSide();renderScan();renderAlerts();draw()}
+let MKT=null,MB=null;
+function renderMkt(){const src=DATA.TAIEX;MB=src?src.b.map(row):(DB.TAIEX?DB.TAIEX.bars:null);MKT=MB?Engine.market(MB):null;const el=$('#mkt');if(!MKT){el.hidden=true;return}el.hidden=false;el.className='wrap mkt '+MKT.regime;
+ el.innerHTML=`<b class="${MKT.regime==='bull'?'up':MKT.regime==='bear'?'dn':'mu'}">大盤${MKT.label}</b><span>加權 ${fmt(MKT.c)}　月線 ${fmt(MKT.m20)}　季線 ${fmt(MKT.m60)}</span><span class="mu">${MKT.why}。${MKT.regime==='bear'?'做多訊號暫停推播。':MKT.regime==='range'?'做多訊號照常推播，建議降低部位。':'做多訊號照常推播。'}</span>`}
+const rsOf=d=>d.tk.id==='TAIEX'||!MB?null:Engine.rs(d.bars,MB);
+function renderAll(){renderMkt();if(!DB[S.sel])S.sel=ORD[0]||null;renderChips();renderQuote();renderSide();renderScan();renderAlerts();draw()}
 
 $('#chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c){S.sel=c.dataset.id;hov=null;renderAll()}});
 $('#scan').addEventListener('click',e=>{const x=e.target.closest('[data-del]');if(x){delT(x.dataset.del);return}const r=e.target.closest('tr[data-id]');if(r){S.sel=r.dataset.id;hov=null;renderAll();$('#fig').scrollIntoView({behavior:'smooth',block:'center'})}});

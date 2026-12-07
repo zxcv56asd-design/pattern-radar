@@ -28,6 +28,7 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           NOTIFY_MODE: ${{ vars.NOTIFY_MODE }}
           ONLY: ${{ inputs.only }}
+          MARKET_FILTER: ${{ vars.MARKET_FILTER }}
       - name: 存回資料
         run: |
           git config user.name "pattern-radar-bot"
