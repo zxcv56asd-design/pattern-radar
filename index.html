@@ -42,6 +42,7 @@ h1{font-size:clamp(32px,4.4vw,46px);font-weight:700}.hd p{margin:6px 0 0}
 .addrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}.addrow .af{flex:1 1 380px;max-width:560px}.addrow #addMsg{font-size:14px}
 .btn.ghost{background:none}.undo{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:14px}.undo[hidden]{display:none}
 @media(max-width:600px){h1{font-size:28px}.hd .hrow>div>p,.src .mu,#note{display:none}.hd .hrow{flex-wrap:nowrap;align-items:center}.src{flex-direction:row;align-items:center;gap:8px}.src .btn.sm{margin:0}.addrow .af input{flex:1 1 110px}.chips{padding-top:10px}}
+.mg{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding-bottom:8px;margin-bottom:4px;border-bottom:1px solid var(--ln)}.mg.hit b{font-size:20px}
 .mkt{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:14px;background:var(--pn);border:1px solid var(--ln)}.mkt[hidden]{display:none}.mkt b{font-size:18px}.mkt.bull{border-color:var(--up)}.mkt.bear{border-color:var(--dn)}
 .warn{font-size:14px;background:color-mix(in srgb,var(--pt) 12%,transparent);border-radius:10px;padding:8px 10px;margin:0 0 10px}
 </style>
@@ -180,6 +181,8 @@ async function boot(){let data=null;
  if(!data){try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok)data=await r.json()}catch(e){}}
  try{const r=await fetch('watchlist.json',{cache:'no-store'});if(r.ok)WL=await r.json()}catch(e){}
  const g=ghCfg();if(g){try{WL=await ghGet('watchlist.json').then(x=>x.json)}catch(e){}}
+ MG=null;if(g0){try{const r=await fetch(`https://api.github.com/repos/${g0.repo}/contents/margin.json?t=${Date.now()}`,{headers:{...ghH(g0),Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)MG=await r.json()}catch(e){}}
+ if(!MG){try{const r=await fetch('margin.json',{cache:'no-store'});if(r.ok)MG=await r.json()}catch(e){}}
  DATA=data?.stocks||{};UPD=data?.updated||null;
  let sv=null;try{sv=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  const own={};if(Array.isArray(sv))sv.forEach(w=>{if(w&&Array.isArray(w.b))own[w.id]=w.b});
@@ -282,9 +285,15 @@ function renderAlerts(){const L=[];for(const d of all()){if(!d.bars.length)conti
   d.an.lv.forEach(l=>{const g=(l.p/c-1)*100;if(Math.abs(g)<1.5)L.push([t,`接近${l.k==='R'?'壓力':'支撐'} ${fmt(l.p)}（${sgn(g)}）`,l.k==='R'?'up':'dn'])});
   S.custom.filter(a=>a.id===t.id&&(a.dir==='up'?c>=a.p:c<=a.p)).forEach(a=>L.push([t,`價位提醒 ${fmt(a.p)} 已觸及`,a.dir]))}
  $('#al').innerHTML=L.length?L.map(([t,m,st])=>`<li><b>${esc(t.id)} ${esc(t.name)}</b><br><span class="${st==='up'?'st-up':st==='dn'?'st-dn':'mu'}">${esc(m)}</span></li>`).join(''):'<li class="mu">目前沒有突破、跌破或接近支撐壓力的個股。</li>'}
-let MKT=null,MB=null;
+let MKT=null,MB=null,MG=null;
 function renderMkt(){const src=DATA.TAIEX;MB=src?src.b.map(row):(DB.TAIEX?DB.TAIEX.bars:null);MKT=MB?Engine.market(MB):null;const el=$('#mkt');if(!MKT){el.hidden=true;return}el.hidden=false;el.className='wrap mkt '+MKT.regime;
- el.innerHTML=`<b class="${MKT.regime==='bull'?'up':MKT.regime==='bear'?'dn':'mu'}">大盤${MKT.label}</b><span>加權 ${fmt(MKT.c)}　月線 ${fmt(MKT.m20)}　季線 ${fmt(MKT.m60)}</span><span class="mu">${MKT.why}。${MKT.regime==='bear'?'做多訊號暫停推播。':MKT.regime==='range'?'做多訊號照常推播，建議降低部位。':'做多訊號照常推播。'}</span>`}
+ el.innerHTML=mgHTML()+`<b class="${MKT.regime==='bull'?'up':MKT.regime==='bear'?'dn':'mu'}">大盤${MKT.label}</b><span>加權 ${fmt(MKT.c)}　月線 ${fmt(MKT.m20)}　季線 ${fmt(MKT.m60)}</span><span class="mu">${MKT.why}。${MKT.regime==='bear'?'做多訊號暫停推播。':MKT.regime==='range'?'做多訊號照常推播，建議降低部位。':'做多訊號照常推播。'}</span>`}
+function mgHTML(){const s=MG?.series||[];if(!s.length)return'';const th=MG.threshold||130,last=s[s.length-1],lo=last.ratio<th,v=s.slice(-60).map(x=>x.ratio);
+ const mn=Math.min(th-5,...v),mx=Math.max(th+5,...v),W=160,Hh=36,X=i=>(i/(Math.max(1,v.length-1))*W).toFixed(1),Y=r=>((mx-r)/(mx-mn)*Hh).toFixed(1);
+ const bl=MG.below||[],done=bl.filter(x=>x.r20!=null),avg=done.length?done.reduce((a,x)=>a+x.r20,0)/done.length:null;
+ return`<div class="mg${lo?' hit':''}"><div><span class="mu">大盤融資維持率</span> <b class="${lo?'up':''}">${last.ratio.toFixed(1)}%</b> <span class="mu">${last.d.slice(5).replace('-','/')}・${lo?`低於 ${th}%，進場條件成立`:`距 ${th}% 還差 ${(last.ratio-th).toFixed(1)} 點`}</span></div>
+ <svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" aria-label="近 60 日融資維持率"><line x1="0" x2="${W}" y1="${Y(th)}" y2="${Y(th)}" stroke="var(--up)" stroke-dasharray="3 3"/><polyline points="${v.map((r,i)=>X(i)+','+Y(r)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.5"/></svg>
+ <div class="mu" style="font-size:12px">${esc(MG.method||'')}；與官方「整戶擔保維持率」口徑不同。${bl.length?`近半年低於 ${th}% 共 ${bl.length} 天${avg!=null?`，之後 20 日加權平均 ${avg>=0?'+':''}${avg.toFixed(1)}%`:''}。`:`近半年沒有低於 ${th}%。`}</div></div>`}
 const rsOf=d=>d.tk.id==='TAIEX'||!MB?null:Engine.rs(d.bars,MB);
 function renderAll(){renderMkt();if(!DB[S.sel])S.sel=ORD[0]||null;renderChips();renderQuote();renderSide();renderScan();renderAlerts();draw()}
 
