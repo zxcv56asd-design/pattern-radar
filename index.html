@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="型態雷達">
+<meta name="theme-color" content="#0b0e13"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<title>型態雷達</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 看盤終端，冷靜、精準，像券商軟體而非行銷頁
+   IDEA: 分析師拿尺在K線圖上畫線，這裡由程式自動畫
+   PICTURE: 佔首屏的大K線主圖，疊上自動辨識的型態線、支撐壓力、頸線
+   COLOUR/TYPE: 深墨底＋白面板；台股紅漲綠跌；藍色趨勢線、紫色支撐壓力、洋紅經典型態；Inter 數字＋Noto Sans TC
+   LAYOUT: 股票列 → 主圖＋右側型態解讀 → 全清單掃描＋警示紀錄 → 型態說明與正式版架構 */
+:root{color-scheme:light dark;--bg:light-dark(#eceff3,#0b0e13);--pn:light-dark(#fff,#131820);--ink:light-dark(#11151b,#e7eaef);--mu:light-dark(#5b6474,#8b94a4);--ln:light-dark(#dde1e7,#232b36);--up:light-dark(#d62b36,#f2444f);--dn:light-dark(#0b8f5c,#1fbf80);--ac:light-dark(#0a66c9,#4ea3ff);--sr:light-dark(#7442d1,#b49bff);--pt:light-dark(#c2337f,#f06bb0);--fill:light-dark(rgba(10,102,201,.08),rgba(78,163,255,.11))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(16px,3vw,32px) max(4vw,14px)}.wrap{max-width:1320px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+pre,.scroll{overflow-x:auto}h1,h2,h3,h4{margin:0;line-height:1.1;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.up,.st-up{color:var(--up)}.dn,.st-dn{color:var(--dn)}.st-up,.st-dn{font-weight:600}.mu{color:var(--mu)}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:16px}
+.sh{font-size:clamp(22px,3vw,30px);margin-bottom:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mu)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<span id="probe" hidden></span>
+
+<style>
+.hd{padding-bottom:8px}.hrow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(32px,4.4vw,46px);font-weight:700}.hd p{margin:6px 0 0}
+.src{display:flex;flex-direction:column;align-items:flex-end;font-size:14px;line-height:1.4;gap:2px}.btn.sm{min-height:36px;padding:0 12px;font-size:14px;margin-top:4px}@media(max-width:600px){.src{align-items:flex-start}}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);cursor:pointer;font-weight:600}
+.chips{display:flex;gap:8px;padding:14px 0 4px}
+.chip{flex:none;min-height:52px;padding:6px 14px;border-radius:12px;border:1px solid var(--ln);background:var(--pn);text-align:left;cursor:pointer;line-height:1.3}
+.chip b{display:block;font-size:14px}.chip span{font-size:13px;white-space:nowrap}
+.chip[aria-pressed=true]{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.note{font-size:13px;color:var(--mu);margin:8px auto 0}
+.addrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}.addrow .af{flex:1 1 380px;max-width:560px}.addrow #addMsg{font-size:14px}
+.btn.ghost{background:none}.undo{display:flex;gap:12px;align-items:center;margin-top:8px;font-size:14px}.undo[hidden]{display:none}
+@media(max-width:600px){h1{font-size:28px}.hd .hrow>div>p,.src .mu,#note{display:none}.hd .hrow{flex-wrap:nowrap;align-items:center}.src{flex-direction:row;align-items:center;gap:8px}.src .btn.sm{margin:0}.addrow .af input{flex:1 1 110px}.chips{padding-top:10px}}
+.warn{font-size:14px;background:color-mix(in srgb,var(--pt) 12%,transparent);border-radius:10px;padding:8px 10px;margin:0 0 10px}
+</style>
+<header class="band hd">
+ <div class="wrap hrow"><div><h1>型態雷達</h1><p class="mu">自動畫出支撐壓力、三角收斂、楔形、通道、M頭W底與頭肩，標出突破與跌破</p></div>
+ <div class="src"><b id="upd">載入中…</b><span class="mu">資料來源：臺灣證券交易所</span><button class="btn ghost sm" id="refBtn" type="button">重新整理</button></div></div>
+ <div class="wrap scroll chips" id="chips"></div>
+ <div class="wrap addrow"><form class="af" id="addF"><input id="addId" placeholder="代號，如 2881" inputmode="text" required aria-label="股票代號" autocomplete="off"><input id="addNm" placeholder="名稱（可省略）" aria-label="股票名稱"><button class="btn">加入清單</button></form>
+ <span class="mu" id="addMsg" role="status"></span></div>
+ <div class="wrap undo" id="undoBar" hidden><span id="undoTxt"></span><button class="btn" id="undoBtn" type="button">復原</button></div>
+ <p class="wrap note" id="note">每個交易日收盤後（約 15:20）自動抓證交所日K並更新；GitHub 排程偶爾會晚幾十分鐘。圖上「缺資料」代表那段日期沒抓到，可在圖下方貼上補齊。</p>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+.qt{display:flex;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:6px}
+.qt h2{font-size:18px;font-weight:600;display:inline}.rm{font-size:14px;min-height:36px;padding:0 10px;margin-left:6px;text-decoration:underline}.px b{font-size:clamp(30px,4vw,40px);font-weight:700}.px span{font-size:17px;font-weight:600;white-space:nowrap}
+.ro{font-size:13px;text-align:right}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;gap:8px;color:var(--mu);font-size:15px}.empty b{font-size:clamp(36px,6vw,56px);color:var(--ink)}.empty[hidden]{display:none}#fig{height:clamp(340px,56vh,580px)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px;font-size:14px}
+.seg{display:flex;border:1px solid var(--ln);border-radius:10px;overflow:hidden}.seg button{min-height:42px;padding:0 13px;border:0;background:none;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--pn)}
+.tg{display:flex;flex-wrap:wrap;gap:6px}.tg label{display:flex;align-items:center;gap:6px;min-height:42px;padding:0 11px;border-radius:999px;border:1px solid var(--ln);cursor:pointer;white-space:nowrap}
+.tg input,.sl input{accent-color:var(--ac)}.tg input{width:16px;height:16px}.sl{display:flex;align-items:center;gap:8px;white-space:nowrap}.sl input{width:110px}
+.side h3{font-size:15px;margin:20px 0 8px}.side h3:first-child{margin-top:0}
+.pc{padding:12px 0;border-top:1px solid var(--ln)}.pc:first-child{border-top:0;padding-top:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.ph b{font-size:19px}
+.bias{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.b1{background:color-mix(in srgb,var(--up) 15%,transparent);color:var(--up)}.b-1{background:color-mix(in srgb,var(--dn) 15%,transparent);color:var(--dn)}.b0{background:color-mix(in srgb,var(--mu) 18%,transparent);color:var(--mu)}
+.pc p{margin:6px 0;font-size:14px}dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0;font-size:14px}dt{color:var(--mu)}dd{margin:0;text-align:right;white-space:nowrap}
+.tip{background:color-mix(in srgb,var(--ac) 10%,transparent);border-radius:10px;padding:8px 10px}
+.lvr{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:5px 0;border-bottom:1px solid var(--ln)}
+.af{display:flex;gap:6px;flex-wrap:wrap}.af input,.af select{flex:1 1 90px;min-height:44px;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg)}
+.cal{list-style:none;padding:0;margin:8px 0 0;font-size:14px}.cal li{display:flex;justify-content:space-between;align-items:center}
+.x{min-width:44px;min-height:40px;border:0;background:none;color:var(--mu);cursor:pointer;font-size:18px}
+</style>
+<main class="band" style="padding-top:4px"><div class="wrap grid">
+ <section class="card">
+  <div class="qt"><div><h2 id="qName"></h2><button class="x rm" id="rmBtn" type="button">從清單移除</button><div class="px"><b id="qPx"></b> <span id="qChg"></span></div></div><div class="ro mu" id="ro"></div></div>
+  <div class="fig" id="fig"><canvas id="cv" aria-label="K線圖與自動型態線"></canvas><div class="empty" id="empty" hidden></div></div>
+  <div class="ctl">
+   <div class="seg" id="rng"><button data-v="22">1個月</button><button data-v="0" aria-pressed="true">全部</button></div>
+   <div class="tg" id="tg">
+    <label><input type="checkbox" data-k="tr" checked>趨勢型態</label><label><input type="checkbox" data-k="sr" checked>支撐壓力</label>
+    <label><input type="checkbox" data-k="cl" checked>M頭/頭肩</label><label><input type="checkbox" data-k="ma" checked>均線</label><label><input type="checkbox" data-k="pv">轉折點</label>
+   </div>
+   <label class="sl">轉折靈敏度 <input type="range" id="k" min="2" max="6" value="3"><b id="kV">3</b></label>
+   <label class="sl">型態回看 <input type="range" id="look" min="20" max="60" step="5" value="40"><b id="lookV">40</b>根</label>
+  </div>
+  <details class="imp" id="imp"><summary id="impT">貼上K線資料</summary>
+   <p class="mu" style="margin:4px 0;font-size:14px">可直接貼證交所「個股日成交資訊」下載的 CSV（民國年也可），或每行「日期,開,高,低,收,量」。會與現有K線依日期合併，可用來補缺漏。</p>
+   <textarea id="csv" rows="6" placeholder="2026/12/01,4070,4200,4025,4160,12753"></textarea>
+   <button class="btn" id="csvGo" type="button">合併並分析</button> <span class="mu" id="csvMsg" role="status"></span>
+  </details>
+ </section>
+ <aside class="card side">
+  <h3>型態解讀</h3><div id="pat"></div>
+  <h3>支撐與壓力</h3><div id="lv"></div>
+  <h3>價位提醒</h3>
+  <form class="af" id="af"><input id="ap" type="number" step="any" inputmode="decimal" placeholder="價格" required aria-label="提醒價格"><select id="ad" aria-label="方向"><option value="up">向上觸及</option><option value="dn">向下觸及</option></select><button class="btn">新增</button></form>
+  <ul class="cal" id="cal"></ul>
+ </aside>
+</div></main>
+
+<style>
+.g2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}@media(max-width:960px){.g2{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--mu);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--ln)}
+td{padding:10px 8px;border-bottom:1px solid var(--ln)}.n{text-align:right;white-space:nowrap}tbody tr{cursor:pointer}tbody tr:hover,tr.on{background:color-mix(in srgb,var(--ac) 9%,transparent)}
+.al{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}.al li{padding:10px 0;border-bottom:1px solid var(--ln);font-size:14px}.al time{color:var(--mu);font-size:13px;margin-right:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--pn);padding:12px 18px;border-radius:12px;font-size:15px;transition:.3s;max-width:90vw;z-index:9}.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap g2">
+ <div class="card"><h2 class="sh">自選股掃描</h2><table class="stack"><thead><tr><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th>偵測型態</th><th>狀態</th><th class="n"><span class="mu" style="font-size:12px">刪除</span></th></tr></thead><tbody id="scan"></tbody></table></div>
+ <div class="card"><h2 class="sh">目前訊號</h2><ul class="al" id="al"></ul></div>
+</div></section>
+
+<style>
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:24px 28px}.pg svg{width:100%;height:76px;display:block}
+.pg h4{margin:10px 0 2px;font-size:16px;display:flex;gap:8px;align-items:center}.pg p{margin:0;font-size:14px;color:var(--mu)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 32px;margin-top:8px}.how p{margin:0 0 10px;max-width:70ch}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}.imp{margin-top:10px;border-top:1px solid var(--ln);padding-top:4px}
+textarea,.cin{width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);margin:6px 0}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap"><details class="card" id="setD"><summary>同步與推播設定</summary>
+ <p class="mu" style="font-size:14px;margin:4px 0 10px">填入 GitHub 專案與權杖後，新增／刪除股票和價位提醒會同步到每日排程，新股票約 3–5 分鐘後就有資料。權杖只存在這支手機。</p>
+ <div class="af"><input id="ghRepo" placeholder="帳號/專案，例如 amy/pattern-radar" autocomplete="off" autocapitalize="off" aria-label="GitHub 專案"><input id="ghTok" type="password" placeholder="GitHub 權杖 github_pat_…" autocomplete="off" aria-label="GitHub 權杖"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="ghSave" type="button">儲存並測試</button><button class="btn ghost" id="ghRun" type="button">立即抓最新資料</button><button class="btn ghost" id="ghClear" type="button">清除設定</button><button class="btn ghost" id="resetBtn" type="button">還原預設清單</button></div>
+ <p class="mu" id="syncMsg" role="status" style="font-size:14px"></p></details></div></section>
+<section class="band"><div class="wrap">
+ <h2 class="sh">偵測的型態</h2><div class="pg" id="pg"></div>
+ <h2 class="sh" style="margin-top:40px">它怎麼畫線</h2>
+ <div class="how">
+  <div><p><b>找轉折點。</b>某根K棒的高點是前後 N 根中最高，就是轉折高點；低點同理。N 就是「轉折靈敏度」，越大線越少、越穩。</p>
+  <p><b>擬合上下緣。</b>取回看區間內最近 4 個轉折高點與 4 個轉折低點，各用最小平方法畫一條趨勢線。</p></div>
+  <div><p><b>分類型態。</b>看兩條線的斜率（每根K棒 ±0.05% 內視為水平）與寬度變化：寬度縮到 72% 以下算收斂，再依斜率分成三角形或楔形；寬度不變是通道或箱型。</p>
+  <p><b>判斷突破。</b>收盤價超出上緣 0.15 倍 ATR 算向上突破，低於下緣算跌破；支撐壓力則是把所有轉折點依價格分群，觸及 2 次以上才列出。</p></div>
+  <div><p><b>資料怎麼更新。</b>GitHub 每個交易日收盤後執行排程：依你的自選股清單向證交所抓日K、跑同一套型態演算法，有突破、跌破或觸及提醒價位就推播到你手機，再把資料存回這個 App。目前支援上市股票與 ETF（上櫃股票尚未支援）。</p>
+  <p class="mu">型態辨識僅供參考，不構成投資建議。</p></div>
+ </div>
+
+</div></section>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const probe=$('#probe'),col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const fmt=p=>p>=1000?p.toFixed(0):p>=100?p.toFixed(1):p.toFixed(2),md=d=>`${d.getMonth()+1}/${d.getDate()}`;
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let DATA={},UPD=null;
+const LINES={sym:[1.08,1.015,.92,.985],asc:[1.06,1.06,.92,1.045],desc:[1.08,.955,.94,.94],rw:[1.03,1.15,.94,1.125],fw:[1.07,.89,.98,.865],chu:[1.05,1.2,.96,1.11],box:[1.06,1.06,.94,.94]};
+const PATHS={dtop:[[0,1],[12,1.12],[24,1.02],[36,1.115],[48,1.03],[58,1.045]],hs:[[0,1],[10,1.08],[20,1],[32,1.15],[44,1.005],[54,1.08],[62,1]]};
+function path(sh,r){if(PATHS[sh])return PATHS[sh];const[u0,u1,l0,l1]=LINES[sh],L=64,U=t=>u0+(u1-u0)*t/L,D=t=>l0+(l1-l0)*t/L,p=[[0,(U(0)+D(0))/2]];let t=0,up=r()<.5;
+ while(t<L){t=Math.min(L,t+6+Math.floor(r()*4));p.push([t,up?U(t)*(1-r()*.006):D(t)*(1+r()*.006)]);up=!up}return p}
+const S={sel:'2330',view:0,k:3,look:40,show:{tr:1,sr:1,cl:1,ma:1,pv:0},custom:[]};
+try{S.custom=JSON.parse(localStorage.getItem('pr-custom')||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem('pr-custom',JSON.stringify(S.custom))}catch(e){}sync()};
+const{BIAS,DESC}=Engine,analyze=b=>Engine.analyze(b,{k:S.k,look:S.look});
+
+
+const DB={},ORD=[],undo=[],KEY='pr-watch';const all=()=>ORD.map(id=>DB[id]);
+const parseD=t=>{const[y,m,d]=t.split(/[-\/.]/).map(Number);return new Date(y,(m||1)-1,d||1,12)};
+const row=r=>{const[t,o,h,l,c,v]=r.split(',');return{t:parseD(t),o:+o,h:+h,l:+l,c:+c,v:+v}};
+const p2=n=>String(n).padStart(2,'0'),enc=b=>b.map(q=>[`${q.t.getFullYear()}-${p2(q.t.getMonth()+1)}-${p2(q.t.getDate())}`,q.o,q.h,q.l,q.c,q.v].join(','));
+function addT(t,bars,prev,user){if(!DB[t.id])ORD.push(t.id);const n=bars.length;DB[t.id]={tk:t,bars,user:!!user,prev:prev??(n>1?bars[n-2].c:n?bars[0].o:null),an:analyze(bars)}}
+const ghCfg=()=>{try{const g=JSON.parse(localStorage.getItem('pr-gh'));return g&&g.repo&&g.tok?g:null}catch(e){return null}};
+let syncT;function sync(){if(!ghCfg())return;clearTimeout(syncT);syncT=setTimeout(()=>ghPush(true).catch(e=>{$('#syncMsg').textContent='同步失敗：'+e.message;$('#setD').open=true}),1200)}
+function saveW(){try{localStorage.setItem(KEY,JSON.stringify(ORD.map(id=>{const d=DB[id];return{id,name:d.tk.name,b:d.user?enc(d.bars):null}})))}catch(e){}sync()}
+function delT(id){const at=ORD.indexOf(id);if(at<0)return;undo.push({id,at,d:DB[id]});ORD.splice(at,1);delete DB[id];if(S.sel===id)S.sel=ORD[Math.min(at,ORD.length-1)]||null;saveW();$('#undoTxt').textContent=`已刪除 ${id}`;$('#undoBar').hidden=false;renderAll()}
+function loadList(list,own){for(const w of list){const id=String(w.id);if(!id||DB[id])continue;const m=new Map(),src=DATA[id];(src?.b||[]).forEach(r=>m.set(r.slice(0,10),r));(own[id]||[]).forEach(r=>m.set(r.slice(0,10),r));
+ const b=[...m.keys()].sort().map(k=>row(m.get(k))).filter(q=>q.c>0&&!isNaN(q.t));addT({id,name:String(w.name||src?.name||NAMES[id]||id)},b,own[id]?null:src?.prev,!!own[id])}}
+const NAMES={"TAIEX":"加權指數","2330":"台積電","2317":"鴻海","2454":"聯發科","2603":"長榮","2308":"台達電","0050":"元大台灣50","0056":"元大高股息","00878":"國泰永續高股息","2881":"富邦金","2882":"國泰金","2891":"中信金","2886":"兆豐金","2884":"玉山金","3711":"日月光投控","2412":"中華電","2382":"廣達","3231":"緯創","2357":"華碩","2303":"聯電","2002":"中鋼","1301":"台塑","2609":"陽明","2615":"萬海","3008":"大立光","2345":"智邦","3017":"奇鋐","2383":"台光電","6669":"緯穎"};
+let WL=null;
+async function boot(){let data=null;
+ try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok)data=await r.json()}catch(e){}
+ try{const r=await fetch('watchlist.json',{cache:'no-store'});if(r.ok)WL=await r.json()}catch(e){}
+ const g=ghCfg();if(g){try{WL=await ghGet('watchlist.json').then(x=>x.json)}catch(e){}}
+ DATA=data?.stocks||{};UPD=data?.updated||null;
+ let sv=null;try{sv=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ const own={};if(Array.isArray(sv))sv.forEach(w=>{if(w&&Array.isArray(w.b))own[w.id]=w.b});
+ const remote=(WL?.stocks||[]);
+ for(const id of[...ORD])delete DB[id];ORD.length=0;
+ if(g&&remote.length){S.custom=remote.flatMap(w=>(w.alerts||[]).map(a=>({id:String(w.id),p:+a.p,dir:a.dir})));loadList(remote,own)}
+ else loadList(Array.isArray(sv)?sv:remote,own);
+ if(!DB[S.sel])S.sel=ORD[0]||null;
+ $('#upd').textContent=UPD?`${UPD.replace(/-/g,'/')} 收盤`:'尚未抓到資料';
+ if(g){$('#ghRepo').value=g.repo;$('#ghTok').value=g.tok}
+ renderAll()}
+const b64=s=>{const u=new TextEncoder().encode(s);let t='';for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)};
+const ub64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function ghH(g){return{Authorization:'Bearer '+g.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+async function ghGet(path){const g=ghCfg();const r=await fetch(`https://api.github.com/repos/${g.repo}/contents/${path}?t=${Date.now()}`,{headers:ghH(g),cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'找不到專案或檔案':r.status===401?'權杖無效':'GitHub 回應 '+r.status);const j=await r.json();return{sha:j.sha,json:JSON.parse(ub64(j.content))}}
+async function ghRun(){const g=ghCfg();const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/workflows/update.yml/dispatches`,{method:'POST',headers:ghH(g),body:JSON.stringify({ref:'main'})});if(!r.ok)throw new Error('無法啟動排程（'+r.status+'），請確認權杖有 Actions 讀寫權限');}
+async function ghPush(run){const g=ghCfg();if(!g)return;const cur=await ghGet('watchlist.json').catch(()=>({sha:undefined,json:{stocks:[]}}));
+ const body={stocks:ORD.map(id=>({id,name:DB[id].tk.name,alerts:S.custom.filter(a=>a.id===id).map(a=>({p:a.p,dir:a.dir}))}))};
+ if(JSON.stringify(body.stocks)===JSON.stringify(cur.json.stocks)){$('#syncMsg').textContent='清單已是最新。';return}
+ const added=ORD.filter(id=>!cur.json.stocks.some(w=>String(w.id)===id));
+ const r=await fetch(`https://api.github.com/repos/${g.repo}/contents/watchlist.json`,{method:'PUT',headers:ghH(g),body:JSON.stringify({message:'更新自選股清單',content:b64(JSON.stringify(body,null,1)+'\n'),sha:cur.sha})});
+ if(!r.ok)throw new Error('寫入失敗（'+r.status+'），請確認權杖有 Contents 讀寫權限');
+ if(run&&added.length){await ghRun();$('#syncMsg').textContent=`已同步，並開始抓 ${added.join('、')} 的資料，約 3–5 分鐘後按「重新整理」。`}else $('#syncMsg').textContent='已同步到 GitHub。'}
+const recalc=()=>{for(const d of all())d.an=analyze(d.bars)};
+
+let G=null,hov=null;
+function draw(){const d=DB[S.sel];if(!d){const em=$('#empty');em.hidden=false;em.innerHTML='<span>清單是空的，請在上方新增股票，或按「還原預設清單」。</span>';$('#cv').getContext('2d').clearRect(0,0,9999,9999);G=null;return}const b=d.bars,an=d.an,N=b.length,fig=$('#fig'),cv=$('#cv'),W=fig.clientWidth,H=fig.clientHeight,dp=devicePixelRatio||1;
+ cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);
+ const em=$('#empty');em.hidden=N>=20;if(N<20){G=null;const q=b[N-1];em.innerHTML=(q?`<b>${fmt(q.c)}</b><span>${md(q.t)} 收盤 · 開 ${fmt(q.o)} 高 ${fmt(q.h)} 低 ${fmt(q.l)}</span>`:'<b>—</b>')+`<span>目前有 ${N} 根K棒，至少要 20 根才能畫型態。<br>打開圖下方「貼上K線資料」，貼上這檔的歷史K線。</span>`;return}
+ const C={};['ink','mu','ln','up','dn','ac','sr','pt','fill','pn'].forEach(k=>C[k]=col('--'+k));
+ const nw=W<520,pr=nw?54:64,pl=6,top=10,ex=nw?6:10,s=S.view?Math.max(0,N-S.view):0,cnt=N-s+ex,bw=(W-pl-pr)/cnt,X=i=>pl+(i-s+.5)*bw,pb=H*.75,vt=H*.79,vb=H-18;
+ let lo=Infinity,hi=-Infinity;for(let i=s;i<N;i++){lo=Math.min(lo,b[i].l);hi=Math.max(hi,b[i].h)}if(S.show.tr){const r0=hi-lo,lo0=lo,hi0=hi;an.pats.filter(p=>p.type==='tr').forEach(p=>{const e=N-1+(p.apex!=null?Math.min(ex*.8,p.apex):ex*.8);[Math.max(p.x0,s),e].forEach(i=>{lo=Math.max(lo0-r0*.2,Math.min(lo,p.l.at(i)));hi=Math.min(hi0+r0*.2,Math.max(hi,p.u.at(i)))})})}const pd=(hi-lo)*.07;lo-=pd;hi+=pd;const Y=p=>top+(hi-p)/(hi-lo)*(pb-top);
+ G={s,N,bw,pl};g.font='11px Inter,"Noto Sans TC",sans-serif';g.lineWidth=1;
+ const st0=(hi-lo)/5,e10=10**Math.floor(Math.log10(st0)),fr=st0/e10,step=(fr<1.5?1:fr<3?2:fr<7?5:10)*e10;
+ for(let p=Math.ceil(lo/step)*step;p<hi;p+=step){const y=Math.round(Y(p))+.5;g.strokeStyle=C.ln;g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.fillStyle=C.mu;g.fillText(fmt(p),W-pr+6,y+4)}
+ const ev=Math.ceil(cnt/(nw?4:7));g.fillStyle=C.mu;for(let i=s;i<N;i+=ev)g.fillText(md(b[i].t),Math.max(0,X(i)-12),H-4);
+ let vm=1;for(let i=s;i<N;i++)vm=Math.max(vm,b[i].v);g.globalAlpha=.35;
+ for(let i=s;i<N;i++){const q=b[i],h=q.v/vm*(vb-vt);g.fillStyle=q.c>=q.o?C.up:C.dn;g.fillRect(X(i)-bw*.35,vb-h,Math.max(1,bw*.7),h)}g.globalAlpha=1;
+ g.save();g.beginPath();g.rect(pl,top,W-pl-pr,pb-top);g.clip();
+ if(S.show.ma)[[20,C.ink,.4,[]],[60,C.mu,.8,[4,3]]].forEach(([n,cc,al,da])=>{g.strokeStyle=cc;g.globalAlpha=al;g.setLineDash(da);g.lineWidth=1.3;g.beginPath();let st=0,sm=0;
+  for(let i=0;i<N;i++){sm+=b[i].c;if(i>=n)sm-=b[i-n].c;if(i>=n-1&&i>=s){const y=Y(sm/n);st?g.lineTo(X(i),y):g.moveTo(X(i),y);st=1}}g.stroke();g.globalAlpha=1;g.setLineDash([])});
+ for(let i=s;i<N;i++){const q=b[i],x=X(i),xr=Math.round(x)+.5;g.strokeStyle=g.fillStyle=q.c>=q.o?C.up:C.dn;g.lineWidth=1;g.beginPath();g.moveTo(xr,Y(q.h));g.lineTo(xr,Y(q.l));g.stroke();
+  const y1=Y(Math.max(q.o,q.c)),y2=Y(Math.min(q.o,q.c));g.fillRect(x-bw*.36,y1,Math.max(1,bw*.72),Math.max(1,y2-y1))}
+ const labels=[];
+ for(const p of an.pats){
+  if(p.type==='tr'&&S.show.tr){const a=Math.max(p.x0,s);let e=N-1+ex*.8;if(p.apex!=null)e=Math.min(e,N-1+p.apex);
+   g.fillStyle=C.fill;g.beginPath();g.moveTo(X(a),Y(p.u.at(a)));g.lineTo(X(e),Y(p.u.at(e)));g.lineTo(X(e),Y(p.l.at(e)));g.lineTo(X(a),Y(p.l.at(a)));g.closePath();g.fill();
+   g.strokeStyle=C.ac;g.lineWidth=1.8;[p.u,p.l].forEach(L=>{g.beginPath();g.moveTo(X(a),Y(L.at(a)));g.lineTo(X(e),Y(L.at(e)));g.stroke()});
+   g.fillStyle=C.ac;[...p.hs,...p.ls].forEach(q=>{if(q.i>=s){g.beginPath();g.arc(X(q.i),Y(q.p),3.2,0,7);g.fill()}});labels.push([X(a),Y(p.u.at(a))-14,p.nm,C.ac])}
+  if(p.type!=='tr'&&S.show.cl){g.strokeStyle=C.pt;g.lineWidth=1.8;g.beginPath();p.pts.forEach((q,j)=>j?g.lineTo(X(q.i),Y(q.p)):g.moveTo(X(q.i),Y(q.p)));g.stroke();
+   g.setLineDash([6,4]);g.beginPath();g.moveTo(X(p.pts[0].i),Y(p.neck.at(p.pts[0].i)));g.lineTo(X(N-1+ex*.6),Y(p.neck.at(N-1+ex*.6)));g.stroke();g.setLineDash([]);
+   const tp=p.pts.reduce((m,q)=>p.dir*(q.p-m.p)>0?q:m);labels.push([X(p.pts[0].i),p.dir>0?Y(tp.p)-16:Y(tp.p)+18,p.nm+' · 頸線',C.pt])}}
+ if(S.show.pv){g.fillStyle=C.mu;an.pv.H.forEach(q=>{if(q.i>=s){const x=X(q.i),y=Y(q.p)-6;g.beginPath();g.moveTo(x,y);g.lineTo(x-4,y-6);g.lineTo(x+4,y-6);g.fill()}});
+  an.pv.L.forEach(q=>{if(q.i>=s){const x=X(q.i),y=Y(q.p)+6;g.beginPath();g.moveTo(x,y);g.lineTo(x-4,y+6);g.lineTo(x+4,y+6);g.fill()}})}
+ if(S.show.sr){g.strokeStyle=C.sr;g.lineWidth=1.2;g.setLineDash([2,4]);an.lv.forEach(l=>{const y=Math.round(Y(l.p))+.5;g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke()});g.setLineDash([])}
+ const last=b[N-1],lc=last.c>=(b[N-2]||last).c?C.up:C.dn,ly=Math.round(Y(last.c))+.5;g.strokeStyle=lc;g.setLineDash([1,3]);g.beginPath();g.moveTo(pl,ly);g.lineTo(W-pr,ly);g.stroke();g.setLineDash([]);
+ for(let i=Math.max(s,1);i<N;i++)if((b[i].t-b[i-1].t)/864e5>6){const x=Math.round((X(i-1)+X(i))/2)+.5;g.strokeStyle=C.pt;g.setLineDash([4,4]);g.beginPath();g.moveTo(x,top);g.lineTo(x,pb);g.stroke();g.setLineDash([]);g.fillStyle=C.pt;g.font='600 11px Inter,"Noto Sans TC",sans-serif';g.fillText('缺資料',x+4,top+12)}
+ if(hov!=null&&hov>=s&&hov<N){g.strokeStyle=C.mu;g.setLineDash([3,3]);g.beginPath();g.moveTo(Math.round(X(hov))+.5,top);g.lineTo(Math.round(X(hov))+.5,pb);g.stroke();g.setLineDash([])}
+ g.restore();
+ const pill=(x,y,t,bg,fg)=>{g.font='600 11px Inter,"Noto Sans TC",sans-serif';const w=g.measureText(t).width+10;x=Math.min(Math.max(x,pl),W-w-2);y=Math.min(Math.max(y,top+9),pb-9);
+  g.fillStyle=bg;g.beginPath();g.roundRect?g.roundRect(x,y-9,w,18,4):g.rect(x,y-9,w,18);g.fill();g.fillStyle=fg;g.fillText(t,x+5,y+4)};
+ labels.forEach(([x,y,t,c])=>pill(x,y,t,c,C.pn));
+ if(S.show.sr)an.lv.forEach(l=>pill(W-pr+2,Y(l.p),(l.k==='R'?'壓 ':'撐 ')+fmt(l.p),C.sr,C.pn));
+ pill(W-pr+2,ly,fmt(last.c),lc,'#fff')}
+const ro=new ResizeObserver(draw);ro.observe($('#fig'));
+
+const lastB=d=>d.bars[d.bars.length-1];
+function readout(){const d=DB[S.sel];if(!d||!d.bars.length){$('#ro').textContent='';return}const b=d.bars,q=b[hov!=null&&hov<b.length?hov:b.length-1];
+ $('#ro').textContent=`${md(q.t)}　開 ${fmt(q.o)}　高 ${fmt(q.h)}　低 ${fmt(q.l)}　收 ${fmt(q.c)}${q.v?'　量 '+q.v.toLocaleString()+' 張':''}`}
+const cv=$('#cv');
+cv.addEventListener('pointermove',e=>{if(!G)return;const r=cv.getBoundingClientRect(),i=G.s+Math.floor((e.clientX-r.left-G.pl)/G.bw);hov=i>=G.s&&i<G.N?i:null;readout();draw()});
+cv.addEventListener('pointerleave',()=>{hov=null;readout();draw()});
+
+const chgD=d=>{const q=lastB(d);return q&&d.prev?(q.c-d.prev)/d.prev*100:null};
+const sgn=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(2)+'%',cls=v=>v==null?'mu':v>=0?'up':'dn',pxD=d=>d.bars.length?fmt(lastB(d).c):'—';
+const stTxt=p=>p.st==='up'?(p.type==='tr'?'向上突破':'站上頸線'):p.st==='dn'?(p.type==='tr'?'向下跌破':'跌破頸線'):p.type==='tr'?`型態內 · 區間 ${Math.round(Math.max(0,Math.min(1,p.pos))*100)}%`:'等待頸線確認';
+function renderChips(){$('#chips').innerHTML=all().map(d=>{const v=chgD(d);return`<button class="chip" data-id="${esc(d.tk.id)}" aria-pressed="${d.tk.id===S.sel}"><b>${esc(d.tk.id)} ${esc(d.tk.name)}</b><span class="${cls(v)}">${pxD(d)}　${sgn(v)}</span></button>`}).join('')}
+function tipFor(p){const U=fmt(p.U),D=fmt(p.D),bi=BIAS[p.nm];
+ if(p.type!=='tr'){const h=Math.abs(p.U-p.D);return p.dir>0?`收盤跌破頸線 ${D} 才算確認；量度目標約 ${fmt(p.D-h)}。`:`收盤站上頸線 ${U} 才算確認；量度目標約 ${fmt(p.U+h)}。`}
+ if(p.st==='up')return`已突破上緣 ${U}，回測不跌破可視為有效突破。`;if(p.st==='dn')return`已跌破下緣 ${D}，反彈站不回可視為有效跌破。`;
+ return bi>0?`留意帶量站上 ${U}；跌破 ${D} 型態失效。`:bi<0?`留意跌破 ${D}；站回 ${U} 型態失效。`:`等待突破 ${U} 或跌破 ${D} 再判斷方向。`}
+function gaps(b){const g=[];for(let i=1;i<b.length;i++)if((b[i].t-b[i-1].t)/864e5>6)g.push([b[i-1].t,b[i].t]);return g}
+function renderSide(){const d=DB[S.sel];if(!d){$('#pat').innerHTML=$('#lv').innerHTML=$('#cal').innerHTML='';return}const an=d.an,few=d.bars.length<20;
+ const gp=gaps(d.bars).map(([a,b])=>`${md(a)} 到 ${md(b)} 之間`).join('、');
+ $('#pat').innerHTML=(gp?`<p class="warn">K線有缺漏（${gp}），型態可能失真。可在圖下方貼上補齊。</p>`:'')+(few?'<p class="mu">K線不足 20 根，無法辨識型態。</p>':an.pats.length?an.pats.map(p=>{const bi=BIAS[p.nm]??0;return`<div class="pc"><div class="ph"><b>${p.nm}</b><span class="bias b${bi}">${bi>0?'偏多':bi<0?'偏空':'中性'}</span></div><p class="mu">${DESC[p.nm]}</p><dl>
+  <dt>${p.type==='tr'?'上緣':p.dir>0?'高點':'頸線'}</dt><dd>${fmt(p.U)}</dd><dt>${p.type==='tr'?'下緣':p.dir>0?'頸線':'低點'}</dt><dd>${fmt(p.D)}</dd>
+  <dt>狀態</dt><dd class="${p.st==='up'?'st-up':p.st==='dn'?'st-dn':''}">${stTxt(p)}</dd>${p.apex!=null?`<dt>收斂點</dt><dd>約 ${p.apex} 根K棒後</dd>`:''}${p.conf?`<dt>貼合度</dt><dd>${p.conf}%</dd>`:''}</dl><p class="tip">${tipFor(p)}</p></div>`}).join(''):'<p class="mu">回看區間內沒有清楚的型態，可調整靈敏度或回看長度。</p>');
+ $('#lv').innerHTML=an.lv.length?an.lv.map(l=>`<div class="lvr"><span>${l.k==='R'?'壓力':'支撐'}　<b>${fmt(l.p)}</b></span><span class="mu">觸及 ${l.n} 次 · 距離 ${sgn((l.p/lastB(d).c-1)*100)}</span></div>`).join(''):(few?'<p class="mu">K線不足。</p>':'<p class="mu">尚無觸及兩次以上的價位。</p>');
+ const cc=d.bars.length?lastB(d).c:null,mine=S.custom.filter(a=>a.id===S.sel);$('#cal').innerHTML=mine.length?mine.map(a=>{const hit=cc!=null&&(a.dir==='up'?cc>=a.p:cc<=a.p);return`<li><span>${a.dir==='up'?'向上':'向下'} <b>${fmt(a.p)}</b> <span class="${hit?(a.dir==='up'?'st-up':'st-dn'):'mu'}">${hit?'已觸及':cc!=null?'距離 '+sgn((a.p/cc-1)*100):''}</span></span><button class="x" data-p="${a.p}" data-d="${a.dir}" aria-label="刪除">×</button></li>`}).join(''):'<li class="mu">尚未設定</li>'}
+function renderQuote(){const d=DB[S.sel];$('#rmBtn').hidden=!d;$('#impT').textContent=d?`貼上 ${d.tk.id} ${d.tk.name} 的K線資料`:'貼上K線資料';
+ if(!d){$('#qName').textContent='清單是空的';$('#qPx').textContent='';$('#qChg').textContent='';readout();return}
+ const v=chgD(d);$('#qName').textContent=`${d.tk.id} ${d.tk.name}`;$('#qPx').textContent=pxD(d);$('#qChg').textContent=sgn(v);$('#qChg').className=cls(v);readout()}
+function renderScan(){$('#scan').innerHTML=all().map(d=>{const p=d.an.pats[0],v=chgD(d);return`<tr data-id="${esc(d.tk.id)}" class="${d.tk.id===S.sel?'on':''}"><td><b>${esc(d.tk.id)}</b> ${esc(d.tk.name)}</td><td class="n">${pxD(d)}</td><td class="n ${cls(v)}">${sgn(v)}</td><td>${p?p.nm:`<span class="mu">${d.bars.length<20?`K線不足（${d.bars.length} 根）`:'無明顯型態'}</span>`}</td><td class="${p&&p.st==='up'?'st-up':p&&p.st==='dn'?'st-dn':'mu'}">${p?stTxt(p):''}</td><td class="n"><button class="x del" data-del="${esc(d.tk.id)}" aria-label="從清單刪除 ${esc(d.tk.id)}">×</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mu">清單是空的，在上方新增股票。</td></tr>'}
+function renderAlerts(){const L=[];for(const d of all()){if(!d.bars.length)continue;const c=lastB(d).c,t=d.tk;
+  d.an.pats.forEach(p=>{if(p.st!=='in')L.push([t,`${p.nm}：${stTxt(p)}`,p.st])});
+  d.an.lv.forEach(l=>{const g=(l.p/c-1)*100;if(Math.abs(g)<1.5)L.push([t,`接近${l.k==='R'?'壓力':'支撐'} ${fmt(l.p)}（${sgn(g)}）`,l.k==='R'?'up':'dn'])});
+  S.custom.filter(a=>a.id===t.id&&(a.dir==='up'?c>=a.p:c<=a.p)).forEach(a=>L.push([t,`價位提醒 ${fmt(a.p)} 已觸及`,a.dir]))}
+ $('#al').innerHTML=L.length?L.map(([t,m,st])=>`<li><b>${esc(t.id)} ${esc(t.name)}</b><br><span class="${st==='up'?'st-up':'st-dn'}">${esc(m)}</span></li>`).join(''):'<li class="mu">目前沒有突破、跌破或接近支撐壓力的個股。</li>'}
+function renderAll(){if(!DB[S.sel])S.sel=ORD[0]||null;renderChips();renderQuote();renderSide();renderScan();renderAlerts();draw()}
+
+$('#chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c){S.sel=c.dataset.id;hov=null;renderAll()}});
+$('#scan').addEventListener('click',e=>{const x=e.target.closest('[data-del]');if(x){delT(x.dataset.del);return}const r=e.target.closest('tr[data-id]');if(r){S.sel=r.dataset.id;hov=null;renderAll();$('#fig').scrollIntoView({behavior:'smooth',block:'center'})}});
+$('#rmBtn').addEventListener('click',()=>{if(S.sel)delT(S.sel)});
+$('#undoBtn').addEventListener('click',()=>{const u=undo.pop();if(!u)return;ORD.splice(Math.min(u.at,ORD.length),0,u.id);DB[u.id]=u.d;S.sel=u.id;saveW();renderAll();$('#undoBar').hidden=!undo.length});
+$('#addF').addEventListener('submit',e=>{e.preventDefault();const id=$('#addId').value.trim().toUpperCase(),nm=$('#addNm').value.trim();const msg=$('#addMsg');
+ if(!/^[0-9A-Z]{2,8}$/.test(id)){msg.textContent='代號格式不對，例如 2881 或 00878。';return}
+ if(DB[id]){msg.textContent=`${id} 已經在清單裡。`;S.sel=id;renderAll();return}
+ addT({id,name:nm||DATA[id]?.name||NAMES[id]||id},[],null,false);S.sel=id;saveW();$('#addId').value='';$('#addNm').value='';msg.textContent=ghCfg()?`已加入 ${id}，資料抓取中，約 3–5 分鐘後按「重新整理」。`:`已加入 ${id}。尚未設定同步，請在圖下方貼上K線，或到頁尾設定 GitHub 同步。`;if(!ghCfg())$('#imp').open=true;renderAll()});
+$('#resetBtn').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){}undo.length=0;$('#undoBar').hidden=true;boot()});
+$('#refBtn').addEventListener('click',()=>{$('#upd').textContent='更新中…';boot()});
+$('#ghSave').addEventListener('click',async()=>{const repo=$('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('#ghTok').value.trim(),m=$('#syncMsg');
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){m.textContent='請填入「帳號/專案」和權杖。';return}
+ try{localStorage.setItem('pr-gh',JSON.stringify({repo,tok}))}catch(e){m.textContent='這個瀏覽器無法儲存設定。';return}
+ m.textContent='測試中…';try{const w=await ghGet('watchlist.json');m.textContent=`連線成功，雲端清單有 ${w.json.stocks.length} 檔。`;await ghPush(true)}catch(e){m.textContent='連線失敗：'+(e.message==='Failed to fetch'||e.message==='Load failed'?'網路連線失敗':e.message)}});
+$('#ghRun').addEventListener('click',async()=>{const m=$('#syncMsg');if(!ghCfg()){m.textContent='請先儲存設定。';return}try{await ghRun();m.textContent='已啟動，約 3–5 分鐘後按「重新整理」。'}catch(e){m.textContent=e.message}});
+$('#ghClear').addEventListener('click',()=>{try{localStorage.removeItem('pr-gh')}catch(e){}$('#ghRepo').value='';$('#ghTok').value='';$('#syncMsg').textContent='已清除。'});
+$('#rng').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;S.view=+bt.dataset.v;document.querySelectorAll('#rng button').forEach(x=>x.setAttribute('aria-pressed',x===bt));draw()});
+$('#tg').addEventListener('change',e=>{S.show[e.target.dataset.k]=e.target.checked?1:0;draw()});
+$('#k').addEventListener('input',e=>{S.k=+e.target.value;$('#kV').textContent=S.k;recalc();renderAll()});
+$('#look').addEventListener('input',e=>{S.look=+e.target.value;$('#lookV').textContent=S.look;recalc();renderAll()});
+$('#af').addEventListener('submit',e=>{e.preventDefault();if(!S.sel)return;const p=parseFloat($('#ap').value);if(!(p>0))return;S.custom.push({id:S.sel,p,dir:$('#ad').value});save();$('#ap').value='';renderSide();renderAlerts()});
+$('#cal').addEventListener('click',e=>{const x=e.target.closest('.x');if(!x)return;const p=+x.dataset.p,dr=x.dataset.d;const i=S.custom.findIndex(a=>a.id===S.sel&&a.p===p&&a.dir===dr);if(i>=0)S.custom.splice(i,1);save();renderSide();renderAlerts()});
+const cells=l=>{const o=[];let c='',q=false;for(const ch of l){if(ch==='"'){q=!q;continue}if(!q&&(ch===','||ch==='\t'||ch===';')){o.push(c.trim());c='';continue}c+=ch}o.push(c.trim());return o},num=s=>parseFloat(String(s||'').replace(/,/g,''));
+$('#csvGo').addEventListener('click',()=>{const d=DB[S.sel];if(!d)return;const got=[];
+ for(const l of $('#csv').value.split(/\r?\n/)){const r=cells(l.trim());if(!/^\d{2,4}[-\/.]\d{1,2}[-\/.]\d{1,2}/.test(r[0]||''))continue;let[y,m,dd]=r[0].split(/[-\/.]/).map(Number);if(y<1000)y+=1911;
+  const tw=r.length>=9&&isFinite(num(r[6])),q=tw?{o:num(r[3]),h:num(r[4]),l:num(r[5]),c:num(r[6]),v:Math.round(num(r[1])/1000)||0}:{o:num(r[1]),h:num(r[2]),l:num(r[3]),c:num(r[4]),v:num(r[5])||0};
+  q.t=new Date(y,m-1,dd,12);if(q.h>=q.l&&q.c>0&&q.o>0&&!isNaN(q.t))got.push(q)}
+ if(!got.length){$('#csvMsg').textContent='沒有讀到有效的K棒，請確認格式。';return}
+ const mp=new Map(d.bars.map(q=>[+q.t,q]));got.forEach(q=>mp.set(+q.t,q));const bars=[...mp.values()].sort((a,b)=>a.t-b.t);
+ addT(d.tk,bars,null,true);saveW();$('#csv').value='';$('#csvMsg').textContent=`已合併 ${got.length} 根，現在共 ${bars.length} 根K棒。`;renderAll()});
+
+function ico(sh){const P=PATHS[sh]||path(sh,rng(11)),Ln=LINES[sh],ys=P.map(p=>p[1]);let mn=Math.min(...ys),mx=Math.max(...ys);if(Ln){mn=Math.min(mn,Ln[2],Ln[3]);mx=Math.max(mx,Ln[0],Ln[1])}
+ const L=P[P.length-1][0],x=t=>(4+t/L*192).toFixed(1),y=v=>(6+(mx-v)/(mx-mn)*64).toFixed(1),ve='vector-effect="non-scaling-stroke"';let ln='';
+ if(Ln)ln=`<g stroke="var(--ac)" stroke-width="2" ${ve}><line ${ve} x1="${x(0)}" y1="${y(Ln[0])}" x2="${x(L)}" y2="${y(Ln[1])}"/><line ${ve} x1="${x(0)}" y1="${y(Ln[2])}" x2="${x(L)}" y2="${y(Ln[3])}"/></g>`;
+ else{const a=sh==='hs'?P[2]:P[2],z=sh==='hs'?P[4]:P[2];ln=`<line ${ve} x1="${x(P[0][0])}" y1="${y(a[1])}" x2="${x(L)}" y2="${y(z[1])}" stroke="var(--pt)" stroke-width="2" stroke-dasharray="5 4"/>`}
+ return`<svg viewBox="0 0 200 76" preserveAspectRatio="none" aria-hidden="true">${ln}<polyline ${ve} points="${P.map(p=>x(p[0])+','+y(p[1])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/></svg>`}
+$('#pg').innerHTML=[['sym','對稱三角形',0,'高點越來越低、低點越來越高，兩線收斂。方向未定，跟隨突破方向。'],['asc','上升三角形',1,'壓力水平、低點墊高，買盤逐步推進，較常向上突破。'],['desc','下降三角形',-1,'支撐水平、高點下移，賣壓逐步加重，較常向下跌破。'],['rw','上升楔形',-1,'兩線同步上揚但下緣較陡，漲勢動能衰退，常以跌破收場。'],['fw','下降楔形',1,'兩線同步下跌但上緣較陡，跌勢趨緩，常以向上突破收場。'],['chu','上升／下降通道',0,'高低點平行移動。跌破上升通道下緣代表趨勢轉弱。'],['box','箱型整理',0,'上下緣皆水平，區間來回，突破箱頂或跌破箱底才表態。'],['dtop','M頭／W底',-1,'兩次觸及相近高點後回落，跌破頸線確認；W底方向相反。'],['hs','頭肩頂／頭肩底',-1,'頭最高、兩肩相近，跌破頸線確認；量度跌幅約為頭到頸線的距離。']]
+ .map(([sh,n,bi,t])=>`<div>${ico(sh)}<h4>${n}<span class="bias b${bi}">${bi>0?'偏多':bi<0?'偏空':'中性'}</span></h4><p>${t}</p></div>`).join('');
+
+const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+boot();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>

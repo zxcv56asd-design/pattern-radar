@@ -1,0 +1,134 @@
+// 型態雷達：每天收盤後由 GitHub Actions 執行
+// 1. 讀 watchlist.json  2. 向臺灣證券交易所抓日K（缺的會自動回補）
+// 3. 用 engine.js 辨識型態  4. 有突破/跌破/到價就推播  5. 寫回 data.json、state.json
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+createRequire(import.meta.url)('./engine.js');
+const E = globalThis.Engine;
+
+const MONTHS = +(process.env.MONTHS || 6);      // 回補幾個月
+const KEEP = 260;                               // 每檔最多保留幾根K棒
+const OPT = { k: 3, look: 40 };
+const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const num = s => parseFloat(String(s ?? '').replace(/,/g, ''));
+const pad = n => String(n).padStart(2, '0');
+const rocToIso = s => { const [y, m, d] = s.split('/').map(Number); return `${y + 1911}-${pad(m)}-${pad(d)}`; };
+const fmt = x => x >= 1000 ? x.toFixed(0) : x >= 100 ? x.toFixed(1) : x.toFixed(2);
+const HDR = { 'User-Agent': 'Mozilla/5.0 (pattern-radar daily job)', Accept: 'application/json' };
+
+async function getJSON(url, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { headers: HDR });
+      if (r.ok) { const t = await r.text(); try { return JSON.parse(t); } catch { /* 被擋時會回 HTML */ } }
+    } catch { /* 網路錯誤，稍後重試 */ }
+    await sleep(5000 * (i + 1));
+  }
+  return null;
+}
+
+const W = read('watchlist.json', { stocks: [] });
+const D = read('data.json', { updated: null, stocks: {} });
+const ST = read('state.json', {});
+const watch = (W.stocks || []).filter(w => /^([0-9A-Z]{2,8}|TAIEX)$/.test(String(w.id)));
+const rowsOf = id => {
+  const m = new Map();
+  for (const r of (D.stocks[id]?.b || [])) m.set(r.slice(0, 10), r);
+  return m;
+};
+
+// 一個月的日K（證交所 STOCK_DAY；加權指數用 MI_5MINS_HIST）
+async function month(id, y, m) {
+  if (id === 'TAIEX') {
+    const j = await getJSON(`https://www.twse.com.tw/indicesReport/MI_5MINS_HIST?response=json&date=${y}${pad(m)}01`);
+    if (!j || j.stat !== 'OK' || !Array.isArray(j.data)) return [];
+    return j.data.map(r => [rocToIso(r[0]), num(r[1]), num(r[2]), num(r[3]), num(r[4])])
+      .filter(r => r.slice(1).every(Number.isFinite) && r[4] > 0).map(r => `${r.join(',')},0`);
+  }
+  const j = await getJSON(`https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=${y}${pad(m)}01&stockNo=${id}`);
+  if (!j || j.stat !== 'OK' || !Array.isArray(j.data)) return [];
+  const out = [];
+  for (const r of j.data) {
+    const o = num(r[3]), h = num(r[4]), l = num(r[5]), c = num(r[6]), v = Math.round(num(r[1]) / 1000);
+    if ([o, h, l, c].every(Number.isFinite) && c > 0) out.push(`${rocToIso(r[0])},${o},${h},${l},${c},${v || 0}`);
+  }
+  return out;
+}
+
+const now = new Date(Date.now() + 8 * 3600e3); // 台北時間
+const log = [];
+for (const w of watch) {
+  const id = String(w.id), rows = rowsOf(id);
+  const months = [];
+  const n = rows.size < 60 ? MONTHS : 1;             // 資料少就回補，否則只更新本月
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); months.push([d.getUTCFullYear(), d.getUTCMonth() + 1]); }
+  // 本月初的前幾天也順便補上個月月底
+  if (n === 1 && now.getUTCDate() <= 5) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)); months.unshift([d.getUTCFullYear(), d.getUTCMonth() + 1]); }
+  let got = 0;
+  for (const [y, m] of months) {
+    const list = await month(id, y, m);
+    list.forEach(r => rows.set(r.slice(0, 10), r)); got += list.length;
+    await sleep(3500);                                // 證交所會擋太密集的請求
+  }
+  log.push(`${id}: 抓到 ${got} 根`);
+  const b = [...rows.values()].sort().slice(-KEEP);
+  D.stocks[id] = { name: w.name || D.stocks[id]?.name || id, b };
+}
+
+// 備援：整個市場當日收盤（一次請求），補上 STOCK_DAY 沒抓到的最新一天
+const all = await getJSON('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL');
+if (Array.isArray(all)) {
+  for (const q of all) {
+    const s = D.stocks[q.Code]; if (!s || !watch.some(w => String(w.id) === q.Code)) continue;
+    const ds = String(q.Date), iso = `${+ds.slice(0, ds.length - 4) + 1911}-${ds.slice(-4, -2)}-${ds.slice(-2)}`;
+    const o = num(q.OpeningPrice), h = num(q.HighestPrice), l = num(q.LowestPrice), c = num(q.ClosingPrice), v = Math.round(num(q.TradeVolume) / 1000);
+    if (![o, h, l, c].every(Number.isFinite) || c <= 0) continue;
+    if (!s.b.some(r => r.startsWith(iso))) { s.b.push(`${iso},${o},${h},${l},${c},${v || 0}`); s.b.sort(); }
+    if (!s.name || s.name === q.Code) s.name = q.Name;
+  }
+}
+
+// 分析與通知
+const msgs = [];
+for (const w of watch) {
+  const id = String(w.id), s = D.stocks[id]; if (!s || !s.b.length) continue;
+  const bars = s.b.map(r => { const [t, o, h, l, c, v] = r.split(','); return { t, o: +o, h: +h, l: +l, c: +c, v: +v }; });
+  const N = bars.length, c = bars[N - 1].c, pc = N > 1 ? bars[N - 2].c : null;
+  s.prev = pc;
+  const an = E.analyze(bars, OPT), prev = ST[id];
+  const lastSeen = prev?.date, today = bars[N - 1].t;
+  if (lastSeen !== today) {                            // 同一天重跑不重複通知
+    const ev = E.events(prev, an, prev?.c ?? pc, c, w.alerts);
+    // 預設只推播做多訊號（向上突破、站上頸線、突破壓力）＋你自己設的價位提醒；NOTIFY_MODE=all 會連跌破也推播
+    const sendEv = process.env.NOTIFY_MODE === 'all' ? ev : ev.filter(e => e.st === 'up' || e.kind === 'alert');
+    sendEv.forEach(e => msgs.push(`${e.st === 'up' ? '▲ 做多訊號' : '▼'} ${id} ${s.name}：${e.msg}`));
+    // 到價提醒觸發後移除，避免每天重複
+    if (w.alerts?.length) w.alerts = w.alerts.filter(a => !ev.some(e => e.msg.includes(`觸及 ${fmt(a.p)}`)));
+  }
+  ST[id] = { ...E.snap(an), c, date: today };
+}
+for (const id of Object.keys(D.stocks)) if (!watch.some(w => String(w.id) === id)) delete D.stocks[id];
+D.updated = Object.values(D.stocks).map(s => s.b.at(-1)?.slice(0, 10)).filter(Boolean).sort().at(-1) || D.updated;
+
+fs.writeFileSync('data.json', JSON.stringify(D));
+fs.writeFileSync('state.json', JSON.stringify(ST));
+fs.writeFileSync('watchlist.json', JSON.stringify(W, null, 1) + '\n');
+console.log(log.join('\n'));
+
+async function notify(title, text) {
+  const topic = process.env.NTFY_TOPIC, tg = process.env.TG_TOKEN, chat = process.env.TG_CHAT;
+  if (topic) {
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic, title, message: text, tags: ['chart_with_upwards_trend'], ...(process.env.APP_URL ? { click: process.env.APP_URL } : {}) }) });
+    console.log('ntfy', r.status);
+  }
+  if (tg && chat) {
+    const r = await fetch(`https://api.telegram.org/bot${tg}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text: `${title}\n${text}` }) });
+    console.log('telegram', r.status);
+  }
+}
+if (msgs.length) await notify(`型態雷達 ${D.updated}：${msgs.length} 則做多訊號`, msgs.join('\n'));
+else if (process.env.NOTIFY_QUIET === '1') await notify(`型態雷達 ${D.updated}`, '今天沒有新的突破或跌破。');
+console.log(msgs.length ? msgs.join('\n') : '沒有新訊號');

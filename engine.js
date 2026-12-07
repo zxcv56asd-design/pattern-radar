@@ -1,0 +1,46 @@
+/* 型態雷達：型態辨識引擎（App 與每日排程共用） */
+(function(g){
+const BIAS={'上升三角形':1,'下降三角形':-1,'對稱三角形':0,'上升楔形':-1,'下降楔形':1,'上升通道':1,'下降通道':-1,'箱型整理':0,'平行通道':0,'擴散喇叭形':0,'收斂整理':0,'雙重頂（M頭）':-1,'雙重底（W底）':1,'頭肩頂':-1,'頭肩底':1};
+const DESC={'上升三角形':'壓力水平、低點墊高，買盤逐步推進。','下降三角形':'支撐水平、高點下移，賣壓逐步加重。','對稱三角形':'高點降低、低點墊高，多空收斂等待表態。','上升楔形':'兩線同步上揚但下緣較陡，漲勢動能衰退。','下降楔形':'兩線同步下跌但上緣較陡，跌勢趨緩。','上升通道':'高低點平行墊高的上升趨勢。','下降通道':'高低點平行下移的下降趨勢。','箱型整理':'在水平區間內來回，等待突破。','平行通道':'上下緣大致平行的區間走勢。','擴散喇叭形':'高點更高、低點更低，波動放大、方向不明。','收斂整理':'波動收窄，方向尚未明確。','雙重頂（M頭）':'兩次觸及相近高點後回落，跌破頸線確認。','雙重底（W底）':'兩次觸及相近低點後反彈，站上頸線確認。','頭肩頂':'中間高點最高、兩肩相近，跌破頸線確認。','頭肩底':'中間低點最低、兩肩相近，站上頸線確認。'};
+function atr(b,n=14){let s=0,m=0;for(let i=Math.max(1,b.length-n);i<b.length;i++){const p=b[i-1].c;s+=Math.max(b[i].h-b[i].l,Math.abs(b[i].h-p),Math.abs(b[i].l-p));m++}return s/Math.max(m,1)}
+function pivots(b,k,from){const H=[],L=[];for(let i=Math.max(k,from);i<b.length-k;i++){let h=1,l=1;for(let j=i-k;j<=i+k;j++){if(b[j].h>b[i].h)h=0;if(b[j].l<b[i].l)l=0}if(h)H.push({i,p:b[i].h});if(l)L.push({i,p:b[i].l})}return{H,L}}
+function fit(P){const n=P.length;let sx=0,sy=0,sxx=0,sxy=0;for(const q of P){sx+=q.i;sy+=q.p;sxx+=q.i*q.i;sxy+=q.i*q.p}const d=n*sxx-sx*sx,m=d?(n*sxy-sx*sy)/d:0,c=(sy-m*sx)/n;return{m,c,at:i=>m*i+c}}
+const ext=(b,i0,i1,dir)=>{let best=null;for(let i=i0;i<=i1;i++){const p=dir>0?b[i].l:b[i].h;if(!best||dir*(best.p-p)>0)best={i,p}}return best};
+function hsF(P,dir){if(P.length<3)return null;const h=[...P].sort((a,b)=>dir*(b.p-a.p))[0],L=P.filter(q=>h.i-q.i>=6),R=P.filter(q=>q.i-h.i>=6);if(!L.length||!R.length)return null;
+ const pick=a=>a.reduce((m,q)=>dir*(q.p-m.p)>0?q:m),a=pick(L),z=pick(R);if(dir*(h.p-a.p)/h.p<.03||dir*(h.p-z.p)/h.p<.03||Math.abs(a.p-z.p)/h.p>.04)return null;return[a,h,z]}
+function classic(b,pv,out,c){const N=b.length;const tr=out.pats.find(p=>p.type==='tr'),strong=tr&&tr.conf>=85&&!/擴散|收斂整理/.test(tr.nm);
+ for(const dir of[1,-1]){const P=dir>0?pv.H:pv.L,h3=hsF(P,dir);
+  if(h3){const[a,h,z]=h3,n1=ext(b,a.i,h.i,dir),n2=ext(b,h.i,z.i,dir),m=(n2.p-n1.p)/((n2.i-n1.i)||1),cc=n1.p-m*n1.i,neck={m,c:cc,at:i=>m*i+cc},nv=neck.at(N-1);
+   if(!b.slice(z.i+1).some(q=>dir*(q.c-h.p)>0)){out.pats.unshift({type:'hs',dir,nm:dir>0?'頭肩頂':'頭肩底',pts:[a,n1,h,n2,z],neck,x0:a.i,st:dir*(c-nv)<0?(dir>0?'dn':'up'):'in',U:dir>0?h.p:nv,D:dir>0?nv:h.p});continue}}
+  if(strong)continue;
+  const s=[...P].sort((x,y)=>dir*(y.p-x.p));if(!s.length)continue;const o=s.find(q=>Math.abs(q.i-s[0].i)>=8);if(!o)continue;
+  const[a,z]=[s[0],o].sort((x,y)=>x.i-y.i),avg=(a.p+z.p)/2;if(Math.abs(a.p-z.p)/avg>=.025)continue;
+  if(P.filter(q=>Math.abs(q.p-avg)/avg<.025).length>2)continue;
+  const n=ext(b,a.i,z.i,dir),pk=dir>0?Math.max(a.p,z.p):Math.min(a.p,z.p);if(dir*(avg-n.p)/n.p<.035)continue;
+  if(b.slice(z.i+1).some(q=>dir*(q.c-pk*(1+dir*.01))>0))continue;
+  out.pats.unshift({type:'dt',dir,nm:dir>0?'雙重頂（M頭）':'雙重底（W底）',pts:[a,n,z],neck:{m:0,c:n.p,at:()=>n.p},x0:a.i,st:dir*(c-n.p)<0?(dir>0?'dn':'up'):'in',U:dir>0?pk:n.p,D:dir>0?n.p:pk})}}
+function analyze(b,o){const S=o||{k:3,look:40};const N=b.length;if(N<20)return{pats:[],lv:[],pv:{H:[],L:[]},A:0};const c=b[N-1].c,A=atr(b);const pv=pivots(b,S.k,Math.max(0,N-S.look)),out={pats:[],lv:[],pv,A},hs=pv.H.slice(-4),ls=pv.L.slice(-4);
+ if(hs.length>=2&&ls.length>=2){const u=fit(hs),l=fit(ls),x0=Math.min(hs[0].i,ls[0].i),x1=N-1,w0=u.at(x0)-l.at(x0),w1=u.at(x1)-l.at(x1);
+  if(w0>0&&w1>0){const su=u.m/c*100,sl=l.m/c*100,f=.05,uF=Math.abs(su)<f,lF=Math.abs(sl)<f,ra=w1/w0;let nm;
+   if(ra<.72)nm=uF&&sl>f?'上升三角形':lF&&su<-f?'下降三角形':su<-f&&sl>f?'對稱三角形':su>0&&sl>0?'上升楔形':su<0&&sl<0?'下降楔形':'收斂整理';
+   else if(ra>1.35)nm='擴散喇叭形';else nm=su>f&&sl>f?'上升通道':su<-f&&sl<-f?'下降通道':uF&&lF?'箱型整理':'平行通道';
+   const res=[...hs.map(q=>Math.abs(q.p-u.at(q.i))),...ls.map(q=>Math.abs(q.p-l.at(q.i)))].reduce((a,v)=>a+v,0)/(hs.length+ls.length)/A;
+   const conf=Math.round(Math.max(30,Math.min(95,100-res*45-(hs.length+ls.length<6?12:0)))),U=u.at(x1),D=l.at(x1),ap=u.m!==l.m?(l.c-u.c)/(u.m-l.m):Infinity;
+   out.pats.push({type:'tr',nm,u,l,x0,hs,ls,U,D,conf,st:c>U+.15*A?'up':c<D-.15*A?'dn':'in',pos:(c-D)/(U-D),apex:ra<.72&&ap>x1&&ap<x1+200?Math.round(ap-x1):null})}}
+ classic(b,pv,out,c);
+ const all=pivots(b,S.k,0),ps=[...all.H,...all.L].map(q=>q.p).sort((x,y)=>x-y),tol=Math.max(A*.6,c*.006),cl=[];
+ for(const p of ps){const g=cl[cl.length-1];if(g&&p-g.last<=tol){g.s+=p;g.n++;g.last=p}else cl.push({s:p,n:1,last:p})}
+ const lv=cl.filter(g=>g.n>=2).map(g=>({p:g.s/g.n,n:g.n}));
+ out.lv=[...lv.filter(x=>x.p>c).sort((a,b)=>a.p-b.p).slice(0,2).map(x=>({...x,k:'R'})),...lv.filter(x=>x.p<=c).sort((a,b)=>b.p-a.p).slice(0,2).map(x=>({...x,k:'S'}))];
+ return out}
+
+const STT=p=>p.st==='up'?(p.type==='tr'?'向上突破':'站上頸線'):p.st==='dn'?(p.type==='tr'?'向下跌破':'跌破頸線'):'';
+/* 比較前後兩次分析，找出值得通知的事件 */
+function events(prev,an,pc,c,alerts){const E=[],f=x=>x>=1000?x.toFixed(0):x>=100?x.toFixed(1):x.toFixed(2);
+ if(prev){for(const p of an.pats){const o=prev.pats&&prev.pats[p.nm];if(o==='in'&&p.st!=='in'){let x='';if(p.st==='up'){const h=Math.abs(p.U-p.D),stop=p.type==='tr'?p.D:Math.min(p.U,p.D);x=p.type==='tr'?`；跌破 ${f(stop)} 型態失效`:`；目標約 ${f(p.U+h)}，跌破頸線 ${f(p.U)} 失效`}E.push({st:p.st,kind:'pat',msg:`${p.nm}${STT(p)}，收 ${f(c)}${x}`})}}
+  for(const l of prev.lv||[]){if(l.k==='R'&&pc<=l.p&&c>l.p)E.push({st:'up',kind:'lv',msg:`突破壓力 ${f(l.p)}（觸及 ${l.n} 次）`});if(l.k==='S'&&pc>=l.p&&c<l.p)E.push({st:'dn',kind:'lv',msg:`跌破支撐 ${f(l.p)}（觸及 ${l.n} 次）`})}}
+ for(const a of alerts||[]){const hit=a.dir==='up'?(pc==null||pc<a.p)&&c>=a.p:(pc==null||pc>a.p)&&c<=a.p;if(hit)E.push({st:a.dir,kind:'alert',msg:`價位提醒：${a.dir==='up'?'向上':'向下'}觸及 ${f(a.p)}`})}
+ return E}
+const snap=an=>({pats:Object.fromEntries(an.pats.map(p=>[p.nm,p.st])),lv:an.lv.map(l=>({k:l.k,p:l.p,n:l.n}))});
+g.Engine={analyze,events,snap,BIAS,DESC};
+})(typeof window!=='undefined'?window:globalThis);
