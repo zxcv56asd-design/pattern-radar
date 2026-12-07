@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '17 7 * * 1-5'   # 週一到週五 台北時間 15:17（GitHub 用 UTC）
   workflow_dispatch:          # App 裡按「立即抓最新資料」或新增股票時觸發
+    inputs:
+      only:
+        description: '只抓這些代號（逗號分隔，空白=全部）'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -14,9 +19,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
       - name: 抓股價、辨識型態、推播
         run: node update.mjs
         env:
@@ -25,6 +27,7 @@ jobs:
           TG_CHAT: ${{ secrets.TG_CHAT }}
           APP_URL: ${{ vars.APP_URL }}
           NOTIFY_MODE: ${{ vars.NOTIFY_MODE }}
+          ONLY: ${{ inputs.only }}
       - name: 存回資料
         run: |
           git config user.name "pattern-radar-bot"
@@ -32,5 +35,4 @@ jobs:
           git add data.json state.json watchlist.json
           if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
           git commit -m "更新股價 $(TZ=Asia/Taipei date +%F)"
-          git pull --rebase -X theirs || true
-          git push
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 3; done

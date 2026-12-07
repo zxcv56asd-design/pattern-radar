@@ -175,7 +175,8 @@ function loadList(list,own){for(const w of list){const id=String(w.id);if(!id||D
 const NAMES={"TAIEX":"加權指數","2330":"台積電","2317":"鴻海","2454":"聯發科","2603":"長榮","2308":"台達電","0050":"元大台灣50","0056":"元大高股息","00878":"國泰永續高股息","2881":"富邦金","2882":"國泰金","2891":"中信金","2886":"兆豐金","2884":"玉山金","3711":"日月光投控","2412":"中華電","2382":"廣達","3231":"緯創","2357":"華碩","2303":"聯電","2002":"中鋼","1301":"台塑","2609":"陽明","2615":"萬海","3008":"大立光","2345":"智邦","3017":"奇鋐","2383":"台光電","6669":"緯穎"};
 let WL=null;
 async function boot(){let data=null;
- try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok)data=await r.json()}catch(e){}
+ const g0=ghCfg();if(g0){try{const r=await fetch(`https://api.github.com/repos/${g0.repo}/contents/data.json?t=${Date.now()}`,{headers:{...ghH(g0),Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)data=await r.json()}catch(e){}}
+ if(!data){try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok)data=await r.json()}catch(e){}}
  try{const r=await fetch('watchlist.json',{cache:'no-store'});if(r.ok)WL=await r.json()}catch(e){}
  const g=ghCfg();if(g){try{WL=await ghGet('watchlist.json').then(x=>x.json)}catch(e){}}
  DATA=data?.stocks||{};UPD=data?.updated||null;
@@ -193,14 +194,18 @@ const b64=s=>{const u=new TextEncoder().encode(s);let t='';for(let i=0;i<u.lengt
 const ub64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 function ghH(g){return{Authorization:'Bearer '+g.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
 async function ghGet(path){const g=ghCfg();const r=await fetch(`https://api.github.com/repos/${g.repo}/contents/${path}?t=${Date.now()}`,{headers:ghH(g),cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'找不到專案或檔案':r.status===401?'權杖無效':'GitHub 回應 '+r.status);const j=await r.json();return{sha:j.sha,json:JSON.parse(ub64(j.content))}}
-async function ghRun(){const g=ghCfg();const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/workflows/update.yml/dispatches`,{method:'POST',headers:ghH(g),body:JSON.stringify({ref:'main'})});if(!r.ok)throw new Error('無法啟動排程（'+r.status+'），請確認權杖有 Actions 讀寫權限');}
+async function ghRun(only){const g=ghCfg(),t0=Date.now();const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/workflows/update.yml/dispatches`,{method:'POST',headers:ghH(g),body:JSON.stringify({ref:'main',inputs:{only:(only||[]).join(',')}})});if(!r.ok)throw new Error('無法啟動排程（'+r.status+'），請確認權杖有 Actions 讀寫權限');watchRun(t0,only)}
+let polling=0;async function watchRun(t0,only){const g=ghCfg();if(!g||polling)return;polling=1;const el=$('#addMsg'),who=only&&only.length?only.join('、'):'最新資料',tick=setInterval(()=>{el.textContent=`正在抓 ${who}… ${Math.round((Date.now()-t0)/1000)} 秒`},1000);
+ try{let id=null;for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,i?4000:3000));const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/workflows/update.yml/runs?event=workflow_dispatch&per_page=3&t=${Date.now()}`,{headers:ghH(g),cache:'no-store'});if(!r.ok)continue;const j=await r.json();const run=(j.workflow_runs||[]).find(x=>id?x.id===id:new Date(x.created_at).getTime()>=t0-15000);if(!run)continue;id=run.id;
+   if(run.status==='completed'){clearInterval(tick);if(run.conclusion==='success'){await boot();el.textContent=`完成，花了 ${Math.round((Date.now()-t0)/1000)} 秒。`}else el.textContent='抓資料失敗，請稍後按「重新整理」或再試一次。';return}}
+  clearInterval(tick);el.textContent='等太久了，請稍後按「重新整理」。'}finally{clearInterval(tick);polling=0}}
 async function ghPush(run){const g=ghCfg();if(!g)return;const cur=await ghGet('watchlist.json').catch(()=>({sha:undefined,json:{stocks:[]}}));
  const body={stocks:ORD.map(id=>({id,name:DB[id].tk.name,alerts:S.custom.filter(a=>a.id===id).map(a=>({p:a.p,dir:a.dir}))}))};
  if(JSON.stringify(body.stocks)===JSON.stringify(cur.json.stocks)){$('#syncMsg').textContent='清單已是最新。';return}
  const added=ORD.filter(id=>!cur.json.stocks.some(w=>String(w.id)===id));
  const r=await fetch(`https://api.github.com/repos/${g.repo}/contents/watchlist.json`,{method:'PUT',headers:ghH(g),body:JSON.stringify({message:'更新自選股清單',content:b64(JSON.stringify(body,null,1)+'\n'),sha:cur.sha})});
  if(!r.ok)throw new Error('寫入失敗（'+r.status+'），請確認權杖有 Contents 讀寫權限');
- if(run&&added.length){await ghRun();$('#syncMsg').textContent=`已同步，並開始抓 ${added.join('、')} 的資料，約 3–5 分鐘後按「重新整理」。`}else $('#syncMsg').textContent='已同步到 GitHub。'}
+ if(run&&added.length){await ghRun(added);$('#syncMsg').textContent=`已同步，正在抓 ${added.join('、')} 的資料，完成後會自動顯示。`}else $('#syncMsg').textContent='已同步到 GitHub。'}
 const recalc=()=>{for(const d of all())d.an=analyze(d.bars)};
 
 let G=null,hov=null;
@@ -285,14 +290,14 @@ $('#undoBtn').addEventListener('click',()=>{const u=undo.pop();if(!u)return;ORD.
 $('#addF').addEventListener('submit',e=>{e.preventDefault();const id=$('#addId').value.trim().toUpperCase(),nm=$('#addNm').value.trim();const msg=$('#addMsg');
  if(!/^[0-9A-Z]{2,8}$/.test(id)){msg.textContent='代號格式不對，例如 2881 或 00878。';return}
  if(DB[id]){msg.textContent=`${id} 已經在清單裡。`;S.sel=id;renderAll();return}
- addT({id,name:nm||DATA[id]?.name||NAMES[id]||id},[],null,false);S.sel=id;saveW();$('#addId').value='';$('#addNm').value='';msg.textContent=ghCfg()?`已加入 ${id}，資料抓取中，約 3–5 分鐘後按「重新整理」。`:`已加入 ${id}。尚未設定同步，請在圖下方貼上K線，或到頁尾設定 GitHub 同步。`;if(!ghCfg())$('#imp').open=true;renderAll()});
+ addT({id,name:nm||DATA[id]?.name||NAMES[id]||id},[],null,false);S.sel=id;saveW();$('#addId').value='';$('#addNm').value='';msg.textContent=ghCfg()?`已加入 ${id}，正在抓資料，通常一分鐘左右，完成會自動顯示。`:`已加入 ${id}。尚未設定同步，請在圖下方貼上K線，或到頁尾設定 GitHub 同步。`;if(!ghCfg())$('#imp').open=true;renderAll()});
 $('#resetBtn').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){}undo.length=0;$('#undoBar').hidden=true;boot()});
 $('#refBtn').addEventListener('click',()=>{$('#upd').textContent='更新中…';boot()});
 $('#ghSave').addEventListener('click',async()=>{const repo=$('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('#ghTok').value.trim(),m=$('#syncMsg');
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){m.textContent='請填入「帳號/專案」和權杖。';return}
  try{localStorage.setItem('pr-gh',JSON.stringify({repo,tok}))}catch(e){m.textContent='這個瀏覽器無法儲存設定。';return}
  m.textContent='測試中…';try{const w=await ghGet('watchlist.json');m.textContent=`連線成功，雲端清單有 ${w.json.stocks.length} 檔。`;await ghPush(true)}catch(e){m.textContent='連線失敗：'+(e.message==='Failed to fetch'||e.message==='Load failed'?'網路連線失敗':e.message)}});
-$('#ghRun').addEventListener('click',async()=>{const m=$('#syncMsg');if(!ghCfg()){m.textContent='請先儲存設定。';return}try{await ghRun();m.textContent='已啟動，約 3–5 分鐘後按「重新整理」。'}catch(e){m.textContent=e.message}});
+$('#ghRun').addEventListener('click',async()=>{const m=$('#syncMsg');if(!ghCfg()){m.textContent='請先儲存設定。';return}try{await ghRun();m.textContent='已啟動，完成後會自動更新畫面。'}catch(e){m.textContent=e.message}});
 $('#ghClear').addEventListener('click',()=>{try{localStorage.removeItem('pr-gh')}catch(e){}$('#ghRepo').value='';$('#ghTok').value='';$('#syncMsg').textContent='已清除。'});
 $('#rng').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;S.view=+bt.dataset.v;document.querySelectorAll('#rng button').forEach(x=>x.setAttribute('aria-pressed',x===bt));draw()});
 $('#tg').addEventListener('change',e=>{S.show[e.target.dataset.k]=e.target.checked?1:0;draw()});

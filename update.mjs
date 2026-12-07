@@ -33,6 +33,10 @@ const D = read('data.json', { updated: null, stocks: {} });
 const ST = read('state.json', {});
 const watch = (W.stocks || []).filter(w => /^([0-9A-Z]{2,8}|TAIEX)$/.test(String(w.id)));
 watch.forEach(w => { w.id = String(w.id); });
+// App 新增股票時只抓那幾檔（ONLY=2881,6274），其餘不動，速度快很多
+const ONLY = new Set(String(process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean));
+const todo = ONLY.size ? watch.filter(w => ONLY.has(w.id)) : watch;
+const GAP = ONLY.size ? 1200 : 3500;
 const rowsOf = id => {
   const m = new Map();
   for (const r of (D.stocks[id]?.b || [])) m.set(r.slice(0, 10), r);
@@ -78,7 +82,7 @@ async function monthOTC(id, y, m) {
 
 const now = new Date(Date.now() + 8 * 3600e3); // 台北時間
 const log = [];
-for (const w of watch) {
+for (const w of todo) {
   const id = String(w.id), rows = rowsOf(id);
   const months = [];
   const n = rows.size < 60 ? MONTHS : 1;             // 資料少就回補，否則只更新本月
@@ -90,7 +94,7 @@ for (const w of watch) {
     for (const [y, m] of months) {
       const list = await month(id, y, m);
       list.forEach(r => rows.set(r.slice(0, 10), r)); got += list.length;
-      await sleep(3500);                              // 證交所會擋太密集的請求
+      await sleep(GAP);                               // 證交所會擋太密集的請求
     }
     if (!got && !rows.size && id !== 'TAIEX') mkt = 'otc';   // 上市查不到，改試上櫃
   }
@@ -99,7 +103,7 @@ for (const w of watch) {
     for (const [y, m] of ms) {
       const list = await monthOTC(id, y, m);
       list.forEach(r => rows.set(r.slice(0, 10), r)); got += list.length;
-      await sleep(2500);
+      await sleep(GAP);
     }
   }
   log.push(`${id}${mkt === 'otc' ? '（上櫃）' : ''}: 抓到 ${got} 根`);
@@ -109,7 +113,7 @@ for (const w of watch) {
 }
 
 // 備援：整個市場當日收盤（一次請求），補上 STOCK_DAY 沒抓到的最新一天
-const all = await getJSON('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL');
+const all = ONLY.size ? null : await getJSON('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL');
 if (Array.isArray(all)) {
   for (const q of all) {
     const s = D.stocks[q.Code]; if (!s || !watch.some(w => String(w.id) === q.Code)) continue;
@@ -171,6 +175,7 @@ async function notify(title, text) {
     console.log('telegram', r.status);
   }
 }
-if (msgs.length) await notify(`型態雷達 ${D.updated}：${msgs.length} 則做多訊號`, msgs.join('\n'));
+if (ONLY.size) console.log('只抓新增股票，不推播');
+else if (msgs.length) await notify(`型態雷達 ${D.updated}：${msgs.length} 則做多訊號`, msgs.join('\n'));
 else if (process.env.NOTIFY_QUIET === '1') await notify(`型態雷達 ${D.updated}`, '今天沒有新的突破或跌破。');
 console.log(msgs.length ? msgs.join('\n') : '沒有新訊號');
