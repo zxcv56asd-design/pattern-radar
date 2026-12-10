@@ -338,7 +338,19 @@ $('#pg').innerHTML=[['sym','對稱三角形',0,'高點越來越低、低點越�
 
 const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
-boot();
+boot().then(autoFetch);
+// 打開 App 時，如果收盤後資料還沒更新（GitHub 排程常延遲），就自動請 GitHub 立刻抓
+async function autoFetch(){const g=ghCfg();if(!g||polling)return;
+ const tw=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*6e4),dow=tw.getDay(),hm=tw.getHours()*60+tw.getMinutes(),today=`${tw.getFullYear()}-${p2(tw.getMonth()+1)}-${p2(tw.getDate())}`;
+ if(dow===0||dow===6)return;
+ const needPx=hm>=14*60+40&&(!UPD||UPD<today),mgLast=MG?.series?.at(-1)?.d,needMg=hm>=21*60+40&&mgLast&&mgLast<today;
+ if(!needPx&&!needMg)return;
+ let t=0;try{t=+localStorage.getItem('pr-auto')||0}catch(e){}if(Date.now()-t<20*6e4)return;
+ try{localStorage.setItem('pr-auto',String(Date.now()))}catch(e){}
+ try{const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/runs?status=in_progress&per_page=1&t=${Date.now()}`,{headers:ghH(g),cache:'no-store'});const j=r.ok?await r.json():null;
+  if(j&&j.total_count){$('#addMsg').textContent='GitHub 正在更新資料，約一分鐘後自動重新整理。';setTimeout(()=>boot(),75000);return}
+  $('#addMsg').textContent=needPx?'今天收盤資料還沒更新，正在自動抓取…':'正在補抓今天的融資維持率…';await ghRun([])}catch(e){$('#addMsg').textContent='自動更新失敗：'+e.message}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoFetch()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
