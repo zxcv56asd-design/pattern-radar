@@ -45,14 +45,14 @@ async function oneDay(iso) {
   if (!P) { console.log(iso, '收盤行情：', p?.stat || '抓不到'); return null; }
   const pc = P.fields.indexOf('證券代號'), pp = P.fields.indexOf('收盤價'), close = new Map();
   for (const r of P.data) { const c = num(r[pp]); if (c > 0) close.set(String(r[pc]).trim(), c); }
-  let value = 0, miss = 0;
+  let value = 0, vE = 0, miss = 0;
   for (const r of stkT.data) {
     const lots = num(r[bi]); if (!(lots > 0)) continue;
-    const c = close.get(String(r[ci]).trim());
-    if (c) value += lots * 1000 * c; else miss++;
+    const code = String(r[ci]).trim(), c = close.get(code);
+    if (c) { value += lots * 1000 * c; if (/^00/.test(code)) vE += lots * 1000 * c; } else miss++;
   }
   if (!(amount > 0) || !(value > 0)) return null;
-  return { d: iso, ratio: +(value / amount * 100).toFixed(2), value: Math.round(value / 1e8), amount: Math.round(amount / 1e8), miss };
+  return { d: iso, ratio: +(value / amount * 100).toFixed(2), value: +(value / 1e8).toFixed(2), vE: +(vE / 1e8).toFixed(2), amount: +(amount / 1e8).toFixed(2), miss };
 }
 
 const D = read('data.json', { stocks: {} });
@@ -60,11 +60,12 @@ const M = read('margin.json', { series: [] });
 const ST = read('state.json', {});
 const have = new Set(M.series.map(x => x.d));
 const dates = (D.stocks.TAIEX?.b || []).map(r => r.slice(0, 10)).slice(-120);
-const todo = dates.filter(d => !have.has(d)).slice(-MAX_NEW);
+const hasE = new Set(M.series.filter(x => x.vE != null).map(x => x.d));
+const todo = dates.filter(d => !hasE.has(d)).slice(-MAX_NEW);   // 沒有 ETF 市值欄位的舊資料也重算
 console.log(`融資維持率：要補 ${todo.length} 天`);
 for (const d of todo) {
   const x = await oneDay(d);
-  if (x) { M.series.push(x); console.log(d, `${x.ratio}%`, `融資市值 ${x.value} 億 / 融資金額 ${x.amount} 億`, x.miss ? `（${x.miss} 檔無收盤價）` : ''); }
+  if (x) { M.series = M.series.filter(y => y.d !== x.d); M.series.push(x); console.log(d, `${x.ratio}%`, `融資市值 ${x.value} 億 / 融資金額 ${x.amount} 億`, x.miss ? `（${x.miss} 檔無收盤價）` : ''); }
   await sleep(3000);
 }
 M.series.sort((a, b) => a.d < b.d ? -1 : 1);
