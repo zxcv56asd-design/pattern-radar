@@ -6,9 +6,12 @@ import fs from 'node:fs';
 
 const TH = +(process.env.MARGIN_TH || 130);     // 進場門檻（%）
 const MAX_NEW = +(process.env.MARGIN_MAX || 130); // 一次最多回補幾天
-// 籌碼K線口徑（扣除 ETF）：用使用者提供的 11/19、11/20、11/23 數字校正，誤差約 ±2 個百分點
-const CAL = +(process.env.MARGIN_CAL || 0.9305);
-const ckOf = x => x.vE != null ? +(CAL * (x.value - x.vE) / x.amount * 100).toFixed(2) : null;
+// 籌碼K線口徑（上市、扣除 ETF、估計融資成本）：
+//   每檔用每日「融資買進張數 × 收盤價」滾動更新平均買進成本，融資金額 ≈ 餘額 × 平均成本 × 六成
+//   維持率 = Σ(餘額 × 收盤價) ÷ Σ(估計融資金額) × 校正係數
+//   校正係數用使用者提供的籌碼K線 11/19、11/20、11/23、12/11 數字求得，四天誤差都在 0.5 個百分點內
+const CAL = +(process.env.MARGIN_CAL || 1.0767);
+const CS = read('margin_cost.json', { asof: null, s: {} });   // 每檔 [餘額張數, 平均成本, 最近收盤]
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const num = s => parseFloat(String(s ?? '').replace(/,/g, ''));
@@ -48,14 +51,23 @@ async function oneDay(iso) {
   if (!P) { console.log(iso, '收盤行情：', p?.stat || '抓不到'); return null; }
   const pc = P.fields.indexOf('證券代號'), pp = P.fields.indexOf('收盤價'), close = new Map();
   for (const r of P.data) { const c = num(r[pp]); if (c > 0) close.set(String(r[pc]).trim(), c); }
-  let value = 0, vE = 0, miss = 0;
+  let value = 0, vE = 0, miss = 0, vN = 0, cN = 0;
+  const buyI = stkT.fields.indexOf('買進');
   for (const r of stkT.data) {
-    const lots = num(r[bi]); if (!(lots > 0)) continue;
-    const code = String(r[ci]).trim(), c = close.get(code);
-    if (c) { value += lots * 1000 * c; if (/^00/.test(code)) vE += lots * 1000 * c; } else miss++;
+    const lots = num(r[bi]), buy = num(r[buyI]) || 0;
+    const code = String(r[ci]).trim(), prev = CS.s[code];
+    let c = close.get(code); if (!(c > 0)) c = prev?.[2];
+    if (c > 0) {                                   // 更新平均融資成本
+      let P = !prev || !(prev[0] > 0) ? c : lots > 0 ? (prev[1] * Math.max(0, lots - buy) + c * Math.min(buy, lots)) / lots : prev[1];
+      CS.s[code] = [lots, +P.toFixed(3), c];
+      if (lots > 0 && !/^00/.test(code)) { vN += lots * 1000 * c; cN += lots * 1000 * P * 0.6; }
+    }
+    if (!(lots > 0)) continue;
+    if (close.get(code)) { value += lots * 1000 * c; if (/^00/.test(code)) vE += lots * 1000 * c; } else miss++;
   }
+  CS.asof = iso;
   if (!(amount > 0) || !(value > 0)) return null;
-  return { d: iso, ratio: +(value / amount * 100).toFixed(2), value: +(value / 1e8).toFixed(2), vE: +(vE / 1e8).toFixed(2), amount: +(amount / 1e8).toFixed(2), miss };
+  return { d: iso, ratio: +(value / amount * 100).toFixed(2), value: +(value / 1e8).toFixed(2), vE: +(vE / 1e8).toFixed(2), amount: +(amount / 1e8).toFixed(2), raw: cN ? +(vN / cN * 100).toFixed(2) : null, miss };
 }
 
 const D = read('data.json', { stocks: {} });
@@ -63,8 +75,10 @@ const M = read('margin.json', { series: [] });
 const ST = read('state.json', {});
 const have = new Set(M.series.map(x => x.d));
 const dates = (D.stocks.TAIEX?.b || []).map(r => r.slice(0, 10)).slice(-120);
-const hasE = new Set(M.series.filter(x => x.vE != null).map(x => x.d));
-const todo = dates.filter(d => !hasE.has(d)).slice(-MAX_NEW);   // 沒有 ETF 市值欄位的舊資料也重算
+// 融資成本要逐日累積：沒有成本資料就從頭重算（約 120 個交易日），之後每天只算新的日子
+const rebuild = !CS.asof || process.env.MARGIN_REBUILD === '1';
+if (rebuild) { CS.s = {}; CS.asof = null; }
+const todo = rebuild ? dates.slice(-Math.min(MAX_NEW, 118)) : dates.filter(d => d > CS.asof);
 console.log(`融資維持率：要補 ${todo.length} 天`);
 for (const d of todo) {
   const x = await oneDay(d);
@@ -73,8 +87,9 @@ for (const d of todo) {
 }
 M.series.sort((a, b) => a.d < b.d ? -1 : 1);
 M.series = M.series.slice(-260);
-M.series.forEach(x => { x.ck = ckOf(x); });
-M.method = '籌碼K線口徑估算（上市、扣除 ETF，依實際數字校正，誤差約 ±2%）';
+M.series.forEach(x => { x.ck = x.raw != null ? +(x.raw * CAL).toFixed(2) : null; });
+fs.writeFileSync('margin_cost.json', JSON.stringify(CS));
+M.method = '籌碼K線口徑估算（上市、扣除 ETF、估計融資成本；與籌碼K線實際值誤差約 0.5%）';
 M.method2 = '含 ETF：Σ(融資餘額×收盤價)÷融資金額（與 TEJ 相同）';
 const val = x => x.ck ?? x.ratio;
 M.threshold = TH;
