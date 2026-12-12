@@ -11,9 +11,9 @@ const MAX_NEW = +(process.env.MARGIN_MAX || 130); // 一次最多回補幾天
 //   維持率 = Σ(餘額 × 收盤價) ÷ Σ(估計融資金額) × 校正係數
 //   校正係數用使用者提供的籌碼K線 11/19、11/20、11/23、12/11 數字求得，四天誤差都在 0.5 個百分點內
 const CAL = +(process.env.MARGIN_CAL || 1.0767);
-const CS = read('margin_cost.json', { asof: null, s: {} });   // 每檔 [餘額張數, 平均成本, 最近收盤]
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const CS = read('margin_cost.json', { asof: null, s: {} });   // 每檔 [餘額張數, 平均成本, 最近收盤]
 const num = s => parseFloat(String(s ?? '').replace(/,/g, ''));
 const fmt = x => x.toFixed(2);
 const HDR = { 'User-Agent': 'Mozilla/5.0 (pattern-radar daily job)', Accept: 'application/json' };
