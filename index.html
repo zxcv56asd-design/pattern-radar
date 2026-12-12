@@ -288,12 +288,12 @@ function renderAlerts(){const L=[];for(const d of all()){if(!d.bars.length)conti
 let MKT=null,MB=null,MG=null;
 function renderMkt(){const src=DATA.TAIEX;MB=src?src.b.map(row):(DB.TAIEX?DB.TAIEX.bars:null);MKT=MB?Engine.market(MB):null;const el=$('#mkt');if(!MKT){el.hidden=true;return}el.hidden=false;el.className='wrap mkt '+MKT.regime;
  el.innerHTML=mgHTML()+`<b class="${MKT.regime==='bull'?'up':MKT.regime==='bear'?'dn':'mu'}">大盤${MKT.label}</b><span>加權 ${fmt(MKT.c)}　月線 ${fmt(MKT.m20)}　季線 ${fmt(MKT.m60)}</span><span class="mu">${MKT.why}。${MKT.regime==='bear'?'做多訊號暫停推播。':MKT.regime==='range'?'做多訊號照常推播，建議降低部位。':'做多訊號照常推播。'}</span>`}
-function mgHTML(){const s=MG?.series||[];if(!s.length)return'';const th=MG.threshold||130,last=s[s.length-1],lo=last.ratio<th,v=s.slice(-60).map(x=>x.ratio);
+function mgHTML(){const s=MG?.series||[];if(!s.length)return'';const th=MG.threshold||130,last=s[s.length-1],V=x=>x.ck??x.ratio,lv=V(last),lo=lv<th,v=s.slice(-60).map(V);
  const mn=Math.min(th-5,...v),mx=Math.max(th+5,...v),W=160,Hh=36,X=i=>(i/(Math.max(1,v.length-1))*W).toFixed(1),Y=r=>((mx-r)/(mx-mn)*Hh).toFixed(1);
- const bl=MG.below||[],done=bl.filter(x=>x.r20!=null),avg=done.length?done.reduce((a,x)=>a+x.r20,0)/done.length:null;
- return`<div class="mg${lo?' hit':''}"><div><span class="mu">大盤融資維持率</span> <b class="${lo?'up':''}">${last.ratio.toFixed(1)}%</b> <span class="mu">${last.d.slice(5).replace('-','/')}・${lo?`低於 ${th}%，進場條件成立`:`距 ${th}% 還差 ${(last.ratio-th).toFixed(1)} 點`}</span></div>
+ const bl=MG.below||[],done=bl.filter(x=>x.r10!=null),avg=done.length?done.reduce((a,x)=>a+x.r10,0)/done.length:null;
+ return`<div class="mg${lo?' hit':''}"><div><span class="mu">大盤融資維持率</span> <b class="${lo?'up':''}">約 ${lv.toFixed(1)}%</b> <span class="mu">${last.d.slice(5).replace('-','/')}・${lo?`低於 ${th}%，進場條件成立`:`距 ${th}% 還差 ${(lv-th).toFixed(1)} 點`}</span></div>
  <svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" aria-label="近 60 日融資維持率"><line x1="0" x2="${W}" y1="${Y(th)}" y2="${Y(th)}" stroke="var(--up)" stroke-dasharray="3 3"/><polyline points="${v.map((r,i)=>X(i)+','+Y(r)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.5"/></svg>
- <div class="mu" style="font-size:12px">${esc(MG.method||'')}；與官方「整戶擔保維持率」口徑不同。${bl.length?`近半年低於 ${th}% 共 ${bl.length} 天${avg!=null?`，之後 20 日加權平均 ${avg>=0?'+':''}${avg.toFixed(1)}%`:''}。`:`近半年沒有低於 ${th}%。`}</div></div>`}
+ <div class="mu" style="font-size:12px">${esc(MG.method||'')}。含 ETF 算法為 ${last.ratio.toFixed(1)}%。${bl.length?`近半年低於 ${th}% 共 ${bl.length} 天${avg!=null?`，之後 10 日加權平均 ${avg>=0?'+':''}${avg.toFixed(1)}%`:''}。`:`近半年沒有低於 ${th}%。`}</div></div>`}
 const rsOf=d=>d.tk.id==='TAIEX'||!MB?null:Engine.rs(d.bars,MB);
 function renderAll(){renderMkt();if(!DB[S.sel])S.sel=ORD[0]||null;renderChips();renderQuote();renderSide();renderScan();renderAlerts();draw()}
 
