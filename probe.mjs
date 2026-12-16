@@ -1,4 +1,0 @@
-const H={'User-Agent':'Mozilla/5.0','Accept':'application/json'};
-for(const u of ['https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading','https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2026/12/16&response=json','https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_hedge_result.php?l=zh-tw&se=EW&t=D&d=115/12/16']){
- try{const c=new AbortController();setTimeout(()=>c.abort(),60000);const r=await fetch(u,{headers:H,signal:c.signal});const t=await r.text();console.log('\n### ',u,r.status,t.length);let j;try{j=JSON.parse(t)}catch{console.log(t.slice(0,200));continue}
- if(Array.isArray(j))console.log('array',j.length,JSON.stringify(j[0]));else{const T=j.tables||[];console.log(Object.keys(j).join(','));T.forEach(t=>console.log(t.title,JSON.stringify(t.fields),t.data?.length,JSON.stringify(t.data?.[0])))}}catch(e){console.log('err',u,e.message)}}
