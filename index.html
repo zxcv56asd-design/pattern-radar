@@ -116,6 +116,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mu);font
   <label for="ghTok">GitHub 權杖</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off">
   <div class="row2"><button class="btn pri" id="ghSave">儲存並測試</button><button class="btn" id="ghRun">立即抓最新資料</button><button class="btn" id="ghClear">清除設定</button></div>
   <p class="mu" id="syncMsg" style="font-size:14px"></p></div></div>
+ <div class="sec"><h2>即時報價</h2><div class="card"><p class="mu" style="margin:0;font-size:14px">填入你家主機的即時報價網址後，盤中每 5 秒更新台股、台指期（含夜盤）和美股價格。</p>
+  <label for="liveUrl">即時報價伺服器網址</label><input id="liveUrl" placeholder="https://你的主機.ts.net" autocomplete="off" autocapitalize="off">
+  <div class="row2"><button class="btn pri" id="liveSave">儲存並測試</button><button class="btn" id="liveClear">停用</button></div><p class="mu" id="liveMsg" style="font-size:14px"></p></div></div>
  <div class="sec"><h2>多空燈號怎麼判斷</h2><div class="card" style="font-size:14px">
   <p style="margin-top:0"><b>1 日：</b>當天漲跌幅、收盤在當天高低區間的位置、當天三大法人買賣超。</p>
   <p><b>5 日：</b>5 日漲跌、是否站上 5 日與 10 日均線、5 日法人合計、融資增減方向。</p>
@@ -189,7 +192,7 @@ async function boot(){const[data,mg,ch,wl]=await Promise.all(['data.json','margi
  MB=DATA.TAIEX?DATA.TAIEX.b.map(row):null;MKT=MB&&MB.length>=60?Engine.market(MB):null;
  for(const k in DB)delete DB[k];
  for(const id of new Set(['TAIEX',...STOCKS.map(w=>w.id)])){const src=DATA[id],bars=src?src.b.map(row):[],n=bars.length;
-  DB[id]={id,name:id==='TAIEX'?'加權指數':(STOCKS.find(w=>w.id===id)?.name||src?.name||NAMES[id]||id),bars,prev:n>1?bars[n-2].c:null,an:analyze(bars)}}
+  DB[id]={id,name:id==='TAIEX'?'加權指數':String(STOCKS.find(w=>w.id===id)?.name||src?.name||NAMES[id]||id).replace(/[*＊]+$/,''),bars,prev:n>1?bars[n-2].c:null,an:analyze(bars)}}
  for(const d of Object.values(DB))d.L=lights(d);
  $('#upd').textContent=UPD?`${UPD.slice(5).replace('-','/')} 收盤`:'尚無資料';
  const g=ghCfg();if(g){$('#ghRepo').value=g.repo;$('#ghTok').value=g.tok}
@@ -340,7 +343,9 @@ function renderMarket(){const T=DB.TAIEX,q=T?.bars.at(-1),v=T?chgD(T):null,L=T?.
  requestAnimationFrame(()=>{if(T&&T.bars.length>=20)drawChart('#mfig','#mcv',T,{show:{tr:1,sr:1,cl:1,ma:1},view:66})})}
 
 /* ---------- 底部列、分頁 ---------- */
-function renderTicker(){const T=DB.TAIEX,q=T?.bars.at(-1),v=T?chgD(T):null,mg=MG?.series?.at(-1);
+function renderTicker(){const T=DB.TAIEX,mg=MG?.series?.at(-1),LT=LIVE?.q?.TAIEX,LF=LIVE?.fut;
+ if(LT){const c=cls(LT.chg);$('#ticker').innerHTML=`<span class="nw">加權 <b class="${c}">${LT.p.toLocaleString(undefined,{maximumFractionDigits:2})}</b> <span class="${c}">${LT.chg>0?'▲':LT.chg<0?'▼':''}${Math.abs(LT.chg).toFixed(2)}</span></span>${LF?`<span class="nw">${LF.session==='night'?'夜盤':'台指期'} <b class="${cls(LF.chg)}">${Math.round(LF.p).toLocaleString()}</b> <span class="${cls(LF.chg)}">${LF.chg>0?'▲':LF.chg<0?'▼':''}${Math.abs(LF.chg)}</span></span>`:''}${mg?`<span class="mu nw">融資維持 ${(mg.ck??mg.ratio).toFixed(1)}%</span>`:''}<span class="mu nw">即時</span>`;return}
+ const q=T?.bars.at(-1),v=T?chgD(T):null;
  $('#ticker').innerHTML=q?`<span class="nw">加權 <b class="${cls(v)}">${q.c.toLocaleString(undefined,{maximumFractionDigits:2})}</b> <span class="${cls(v)}">${v>0?'▲':'▼'}${T.prev?Math.abs(q.c-T.prev).toFixed(2):''}</span></span>${FUT?.night?`<span class="nw">夜盤 <b class="${cls(FUT.night.chg)}">${Math.round(FUT.night.c).toLocaleString()}</b> <span class="${cls(FUT.night.chg)}">${FUT.night.chg>0?'▲':FUT.night.chg<0?'▼':''}${Math.abs(FUT.night.chg)}</span></span>`:''}${MKT?`<span class="mu nw">${MKT.label}</span>`:''}${mg?`<span class="mu nw">融資維持 ${(mg.ck??mg.ratio).toFixed(1)}%</span>`:''}`:'<span class="mu">尚無大盤資料</span>'}
 $('#ticker').addEventListener('click',()=>{location.hash='market'});
 const TITLES={watch:'自選股',focus:'焦點股',market:'大盤',settings:'設定'};
@@ -348,11 +353,11 @@ function route(){let v=(location.hash||'#watch').slice(1);if(v==='stock'&&!DB[S.
  for(const x of['watch','stock','focus','market','settings'])$('#v-'+x).hidden=x!==v;
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v||(v==='stock'&&b.dataset.v==='watch')?'page':'false'));
  $('#backBtn').hidden=v!=='stock';$('#ttl').textContent=TITLES[v]||'';hov=null;
- if(v==='watch')renderWatch();if(v==='stock'){renderStock();scrollTo(0,0)}if(v==='focus')renderFocus();if(v==='market')renderMarket()}
+ if(v==='watch')renderWatch();if(v==='stock'){renderStock();scrollTo(0,0)}if(typeof applyLive==='function')applyLive();if(v==='focus')renderFocus();if(v==='market')renderMarket()}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)location.hash=b.dataset.v});
 $('#backBtn').addEventListener('click',()=>history.length>1?history.back():location.hash='watch');
 addEventListener('hashchange',route);
-function renderAll(){renderTicker();route()}
+function renderAll(){renderTicker();route();applyLive()}
 const ro=new ResizeObserver(()=>{if(!$('#v-stock').hidden)drawStock();if(!$('#v-market').hidden&&DB.TAIEX)drawChart('#mfig','#mcv',DB.TAIEX,{show:{tr:1,sr:1,cl:1,ma:1},view:66})});ro.observe($('#fig'));ro.observe($('#mfig'));
 const mo=new MutationObserver(()=>route());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
@@ -373,7 +378,25 @@ async function autoFetch(){const g=ghCfg();if(!g||polling)return;
  try{const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/runs?status=in_progress&per_page=1&t=${Date.now()}`,{headers:ghH(g),cache:'no-store'});const j=r.ok?await r.json():null;
   if(j&&j.total_count){say('GitHub 正在更新資料，約一分鐘後自動重新整理。');setTimeout(()=>boot(),75000);return}say(needPx?'今天收盤資料還沒更新，正在自動抓取…':'正在補抓今天的融資維持率…');await ghRun([])}catch(e){say('自動更新失敗：'+e.message)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoFetch()});
-route();boot().then(autoFetch);
+/* ---------- 即時報價 ---------- */
+let LIVE=null,liveT=null;const liveUrl=()=>{try{return localStorage.getItem('pr-live')||''}catch(e){return''}};
+const lq=id=>LIVE?.q?.[id]||null;
+async function pollLive(){const u=liveUrl();if(!u||document.visibilityState!=='visible')return;
+ try{const c=new AbortController(),to=setTimeout(()=>c.abort(),6000);const r=await fetch(u.replace(/\/$/,'')+'/quotes',{cache:'no-store',signal:c.signal});clearTimeout(to);LIVE=await r.json();applyLive()}catch(e){LIVE=null}}
+function applyLive(){if(!LIVE)return;
+ document.querySelectorAll('#rows .row').forEach(r=>{const id=r.dataset.id,q=lq(id);if(!q)return;const c=cls(q.chg),px=r.querySelector('.px'),cg=r.querySelector('.cg');const t=fp(id,q.p);
+  if(px&&px.textContent!==t){px.textContent=t;px.className='px '+c+(t.length>8?' sm':'');r.animate?.([{background:'color-mix(in srgb,var(--ac) 18%,transparent)'},{background:'var(--pn)'}],{duration:700})}
+  if(cg)cg.innerHTML=`${q.chg>0?'▲':q.chg<0?'▼':''} ${fp(id,Math.abs(q.chg))}<br>${sgn(q.pct)}`,cg.className='cg '+c});
+ if(!$('#v-stock').hidden&&S.sel){const q=lq(S.sel);if(q){$('#sPx').textContent=fp(S.sel,q.p);$('#sPx').className='big '+cls(q.chg);$('#sChg').textContent=`${q.chg>0?'▲':q.chg<0?'▼':''}${fp(S.sel,Math.abs(q.chg))}（${sgn(q.pct)}）`;$('#sChg').className='chg '+cls(q.chg);
+  $('#ro').textContent=`即時 ${String(q.time||'').includes('T')?new Date(q.time).toLocaleTimeString('zh-TW',{hour12:false}):String(q.time||'').slice(-8)}　開 ${fp(S.sel,q.o)}　高 ${fp(S.sel,q.h)}　低 ${fp(S.sel,q.l)}${q.v?'　量 '+Math.round(q.v).toLocaleString():''}`}}
+ renderTicker()}
+function startLive(){clearInterval(liveT);if(!liveUrl())return;pollLive();liveT=setInterval(pollLive,5000)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pollLive()});
+$('#liveSave').addEventListener('click',async()=>{const u=$('#liveUrl').value.trim().replace(/\/$/,''),m=$('#liveMsg');if(!/^https:\/\//.test(u)){m.textContent='網址要以 https:// 開頭（手機上的 App 只能連 https）。';return}
+ m.textContent='測試中…';try{const r=await fetch(u+'/quotes',{cache:'no-store'});const j=await r.json();try{localStorage.setItem('pr-live',u)}catch(e){}m.textContent=`連線成功：台股 ${Object.values(j.q).filter(x=>x.src==='twse').length} 檔、美股 ${Object.values(j.q).filter(x=>x.src==='yahoo').length} 檔${j.fut?`、台指期 ${j.fut.p}`:''}。`;startLive()}catch(e){m.textContent='連不到伺服器，請確認主機有開、網址正確。'}});
+$('#liveClear').addEventListener('click',()=>{try{localStorage.removeItem('pr-live')}catch(e){}clearInterval(liveT);LIVE=null;$('#liveUrl').value='';$('#liveMsg').textContent='已停用。';renderAll()});
+$('#liveUrl').value=liveUrl();
+route();boot().then(()=>{autoFetch();startLive()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
