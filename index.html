@@ -53,7 +53,7 @@ h1,h2,h3{margin:0;line-height:1.15}
 .row:active{background:var(--pn2)}
 .nm b{display:block;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm span{font-size:13px;color:var(--mu)}
 .lg{display:grid;place-items:center}
-.px{text-align:right;font-size:19px;font-weight:600}.cg{text-align:right;font-size:13px;line-height:1.35;font-weight:500}
+.px{text-align:right;font-size:19px;font-weight:600;white-space:nowrap}.px.sm{font-size:15px}.cg{text-align:right;font-size:13px;line-height:1.35;font-weight:500}
 .row .del{display:none}.editing .row{grid-template-columns:44px minmax(0,1fr) 34px 34px 34px 78px}.editing .row .del{display:grid}.editing .row .cg{display:none}.editing .hdr{grid-template-columns:44px minmax(0,1fr) 34px 34px 34px 78px}.editing .hdr .cgh{display:none}.editing .hdr::before{content:""}
 .del{width:36px;height:36px;border-radius:50%;border:0;background:var(--up);color:#fff;font-size:20px;cursor:pointer;place-items:center}
 .empty{padding:40px 24px;text-align:center;color:var(--mu)}
@@ -124,7 +124,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mu);font
 </section>
 
 <style>
-.ticker{white-space:nowrap;overflow:hidden;position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:6;background:var(--pn);border-top:1px solid var(--ln);display:flex;gap:14px;align-items:center;padding:8px 16px;font-size:15px;cursor:pointer}
+.ticker>*{flex:none}.ticker{white-space:nowrap;overflow-x:auto;scrollbar-width:none;position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:6;background:var(--pn);border-top:1px solid var(--ln);display:flex;gap:14px;align-items:center;padding:8px 16px;font-size:15px;cursor:pointer}
 .ticker b{font-weight:600}.ticker .mu{font-size:13px}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--pn);border-top:1px solid var(--ln);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{min-height:60px;border:0;background:none;color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;cursor:pointer}
@@ -230,7 +230,7 @@ function renderWatch(){$('#lists').innerHTML=LISTS.map((l,i)=>`<button class="lt
  $('#rows').innerHTML=ids.length?ids.map(id=>{const d=DB[id],q=d.bars.at(-1),v=chgD(d),c=cls(v),L3=d.L;
   return`<div class="row" data-id="${esc(id)}" role="button" tabindex="0"><button class="del" data-del="${esc(id)}" aria-label="從清單移除 ${esc(d.name)}">−</button><div class="nm"><b>${esc(d.name)}</b><span>${esc(id)}</span></div>
   ${L3?L3.map(x=>`<span class="lg">${light(x.v)}</span>`).join(''):'<span class="lg mu">·</span><span class="lg mu">·</span><span class="lg mu">·</span>'}
-  <div class="px ${c}">${q?fp(id,q.c):'—'}</div><div class="cg ${c}">${q&&d.prev?`${v>0?'▲':v<0?'▼':''} ${fp(id,Math.abs(q.c-d.prev))}<br>${sgn(v)}`:(q?'':'等待資料')}</div></div>`}).join(''):`<div class="empty">這個清單還沒有股票，在上面輸入代號加入。</div>`;
+  <div class="px ${c}${q&&fp(id,q.c).length>8?' sm':''}">${q?fp(id,q.c):'—'}</div><div class="cg ${c}">${q&&d.prev?`${v>0?'▲':v<0?'▼':''} ${fp(id,Math.abs(q.c-d.prev))}<br>${sgn(v)}`:(q?'':'等待資料')}</div></div>`}).join(''):`<div class="empty">這個清單還沒有股票，在上面輸入代號加入。</div>`;
  $('#legend').innerHTML=[2,1,0,-1,-2].map(v=>`<span>${light(v,16)}${LN[v]}</span>`).join('')+'<span>（點股票看燈號原因）</span>'}
 $('#lists').addEventListener('click',e=>{const b=e.target.closest('.lt');if(!b)return;if(b.dataset.i==='new'){LISTS.push({name:`自選${LISTS.length+1}`,ids:[]});S.li=LISTS.length-1;sync()}else{const i=+b.dataset.i;if(i===S.li&&S.edit){renameList(i);return}S.li=i}renderWatch()});
 $('#lists').addEventListener('dblclick',e=>{const b=e.target.closest('.lt');if(!b||b.dataset.i==='new')return;renameList(+b.dataset.i)});
