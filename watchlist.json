@@ -24,6 +24,58 @@
    "id": "2327",
    "name": "國巨",
    "alerts": []
+  },
+  {
+   "id": "^DJI",
+   "name": "道瓊工業",
+   "alerts": []
+  },
+  {
+   "id": "^IXIC",
+   "name": "那斯達克",
+   "alerts": []
+  },
+  {
+   "id": "^GSPC",
+   "name": "標普500",
+   "alerts": []
+  },
+  {
+   "id": "^SOX",
+   "name": "費城半導體",
+   "alerts": []
+  },
+  {
+   "id": "TSM",
+   "name": "台積電 ADR",
+   "alerts": []
+  },
+  {
+   "id": "NVDA",
+   "name": "輝達",
+   "alerts": []
+  }
+ ],
+ "lists": [
+  {
+   "name": "自選1",
+   "ids": [
+    "3711",
+    "6274",
+    "3026",
+    "2327"
+   ]
+  },
+  {
+   "name": "美股",
+   "ids": [
+    "^DJI",
+    "^IXIC",
+    "^GSPC",
+    "^SOX",
+    "TSM",
+    "NVDA"
+   ]
   }
  ]
 }

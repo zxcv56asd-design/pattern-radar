@@ -31,7 +31,8 @@ async function getJSON(url, tries = 3) {
 const W = read('watchlist.json', { stocks: [] });
 const D = read('data.json', { updated: null, stocks: {} });
 const ST = read('state.json', {});
-const watch = (W.stocks || []).slice().filter(w => /^([0-9A-Z]{2,8}|TAIEX)$/.test(String(w.id)));
+const isUS = id => /^\^?[A-Z][A-Z0-9.\-]{0,9}$/.test(id) && id !== 'TAIEX';   // 美股代號或指數（如 NVDA、^SOX）
+const watch = (W.stocks || []).slice().filter(w => /^([0-9A-Z]{2,8}|TAIEX)$/.test(String(w.id)) || isUS(String(w.id)));
 watch.forEach(w => { w.id = String(w.id); });
 // App 新增股票時只抓那幾檔（ONLY=2881,6274），其餘不動，速度快很多
 const ONLY = new Set(String(process.env.ONLY || '').split(',').map(x => x.trim()).filter(Boolean));
@@ -83,8 +84,28 @@ async function monthOTC(id, y, m) {
 
 const now = new Date(Date.now() + 8 * 3600e3); // 台北時間
 const log = [];
+// 美股：Yahoo Finance 日K（一年），一次請求
+async function usBars(id) {
+  const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(id)}?range=1y&interval=1d`);
+  const r = j?.chart?.result?.[0]; if (!r?.timestamp) return null;
+  const q = r.indicators.quote[0], off = (r.meta.gmtoffset || 0) * 1000, out = [];
+  r.timestamp.forEach((t, i) => {
+    const [o, h, l, c] = [q.open[i], q.high[i], q.low[i], q.close[i]]; if (![o, h, l, c].every(x => x > 0)) return;
+    const d = new Date(t * 1000 + off), iso = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+    const rd = x => +x.toFixed(x >= 1000 ? 2 : 3);
+    out.push(`${iso},${rd(o)},${rd(h)},${rd(l)},${rd(c)},${Math.round((q.volume[i] || 0) / 1000)}`);
+  });
+  return { rows: out, name: r.meta.shortName || r.meta.longName || id };
+}
 for (const w of todo) {
   const id = String(w.id), rows = rowsOf(id);
+  if (isUS(id)) {
+    const x = await usBars(id); await sleep(800);
+    if (x) { x.rows.forEach(r => rows.set(r.slice(0, 10), r)); }
+    log.push(`${id}（美股）: 抓到 ${x ? x.rows.length : 0} 根`);
+    D.stocks[id] = { name: (w.name && w.name !== id ? w.name : '') || D.stocks[id]?.name || x?.name || id, b: [...rows.values()].sort().slice(-KEEP), mkt: 'us' };
+    continue;
+  }
   const months = [];
   const n = rows.size < 60 ? MONTHS : 1;             // 資料少就回補，否則只更新本月
   for (let i = n - 1; i >= 0; i--) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); months.push([d.getUTCFullYear(), d.getUTCMonth() + 1]); }
@@ -125,6 +146,15 @@ if (Array.isArray(all)) {
     if (!s.name || s.name === q.Code) s.name = q.Name;
   }
 }
+// 台指期（近月）日盤與夜盤：期交所 OpenAPI
+const fut = ONLY.size ? null : await getJSON('https://openapi.taifex.com.tw/v1/DailyMarketReportFut', 2);
+if (Array.isArray(fut)) {
+  const tx = fut.filter(x => x.Contract === 'TX' && /^\d{6}$/.test(String(x['ContractMonth(Week)']).trim()));
+  const mon = tx.map(x => String(x['ContractMonth(Week)']).trim()).sort()[0];
+  const pick = s => { const x = tx.find(y => String(y['ContractMonth(Week)']).trim() === mon && y.TradingSession === s); if (!x) return null;
+    return { o: num(x.Open), h: num(x.High), l: num(x.Low), c: num(x.Last), chg: num(x.Change), pct: num(String(x['%']).replace('%', '')), date: x.Date }; };
+  if (mon) { D.fut = { month: mon, day: pick('一般'), night: pick('盤後') }; console.log('台指期', mon, JSON.stringify(D.fut)); }
+}
 const needName = watch.filter(w => D.stocks[w.id]?.mkt === 'otc' && D.stocks[w.id].name === String(w.id));
 if (needName.length) {
   const q = await getJSON('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes', 2);
@@ -159,11 +189,11 @@ for (const w of watch) {
     // 預設只推播做多訊號（向上突破、站上頸線、突破壓力）＋你自己設的價位提醒；NOTIFY_MODE=all 會連跌破也推播
     // 偏空型態（上升楔形、M頭、下降通道…）的向上突破不算做多訊號
     const sendEv = process.env.NOTIFY_MODE === 'all' ? ev : ev.filter(e => e.kind === 'alert' || (e.st === 'up' && (e.kind !== 'pat' || (E.BIAS[e.nm] ?? 0) >= 0)));
-    const r = id === 'TAIEX' ? null : E.rs(bars, MB);
+    const r = id === 'TAIEX' || isUS(id) ? null : E.rs(bars, MB);
     const rsT = r == null ? '' : `；${r >= 0 ? '強於' : '弱於'}大盤 ${r >= 0 ? '+' : ''}${r.toFixed(1)}%`;
     // 大盤空頭時暫停做多訊號（價位提醒照常）；盤整時照推但加註
     const longEv = sendEv.filter(e => e.kind !== 'alert' && e.st === 'up'), other = sendEv.filter(e => !longEv.includes(e));
-    const blocked = FILTER && MK?.regime === 'bear' && id !== 'TAIEX';
+    const blocked = FILTER && MK?.regime === 'bear' && id !== 'TAIEX' && !isUS(id);   // 美股不受台股大盤過濾
     if (blocked && longEv.length) console.log(`${id} 有 ${longEv.length} 則做多訊號，但大盤空頭，暫不推播`);
     (blocked ? other : sendEv).forEach(e => msgs.push(`${e.st === 'up' ? '▲ 做多訊號' : '▼'} ${id} ${s.name}：${e.msg}${e.kind !== 'alert' ? rsT : ''}${MK?.regime === 'range' && e.kind !== 'alert' && e.st === 'up' ? '（大盤盤整，建議降低部位）' : ''}`));
     // 到價提醒觸發後移除，避免每天重複
@@ -172,7 +202,7 @@ for (const w of watch) {
   ST[id] = { ...E.snap(an), c, date: today };
 }
 for (const id of Object.keys(D.stocks)) if (id !== 'TAIEX' && !watch.some(w => String(w.id) === id)) delete D.stocks[id];
-D.updated = Object.values(D.stocks).map(s => s.b.at(-1)?.slice(0, 10)).filter(Boolean).sort().at(-1) || D.updated;
+D.updated = D.stocks.TAIEX?.b.at(-1)?.slice(0, 10) || Object.values(D.stocks).filter(s => s.mkt !== 'us').map(s => s.b.at(-1)?.slice(0, 10)).filter(Boolean).sort().at(-1) || D.updated;
 
 fs.writeFileSync('data.json', JSON.stringify(D));
 fs.writeFileSync('state.json', JSON.stringify(ST));

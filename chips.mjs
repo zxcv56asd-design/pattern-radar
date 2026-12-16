@@ -64,7 +64,7 @@ for (const d of Object.keys(CC.days)) if (!dates.includes(d)) delete CC.days[d];
 fs.writeFileSync('chips_cache.json', JSON.stringify(CC));
 
 // 給 App 的精簡版：自選股每檔 20 日序列
-const ids = [...new Set((W.stocks || []).map(w => String(w.id)).filter(id => id !== 'TAIEX'))];
+const ids = [...new Set((W.stocks || []).map(w => String(w.id)).filter(id => id !== 'TAIEX' && /^\d/.test(id)))];   // 只有台股有籌碼
 const have = dates.filter(d => CC.days[d]);
 const out = { dates: have, mk: have.map(d => CC.days[d].mk), stocks: {} };
 for (const id of ids) {
