@@ -89,7 +89,9 @@ async function usBars(id) {
   const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(id)}?range=1y&interval=1d`);
   const r = j?.chart?.result?.[0]; if (!r?.timestamp) return null;
   const q = r.indicators.quote[0], off = (r.meta.gmtoffset || 0) * 1000, out = [];
+  const reg = r.meta.currentTradingPeriod?.regular, live = reg && Date.now() / 1000 < reg.end;   // 美股盤中：最後一根還沒收盤，不採用
   r.timestamp.forEach((t, i) => {
+    if (live && t >= reg.start) return;
     const [o, h, l, c] = [q.open[i], q.high[i], q.low[i], q.close[i]]; if (![o, h, l, c].every(x => x > 0)) return;
     const d = new Date(t * 1000 + off), iso = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
     const rd = x => +x.toFixed(x >= 1000 ? 2 : 3);
