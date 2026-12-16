@@ -1,0 +1,10 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          (node live/live.mjs &) ; sleep 35
+          curl -s localhost:8787/quotes | head -c 3000
