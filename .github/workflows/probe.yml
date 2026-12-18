@@ -1,0 +1,14 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          timeout 60 node live/live.mjs > live.log 2>&1 &
+          sleep 40
+          echo "Q $(curl -s -m 8 http://127.0.0.1:8787/quotes | head -c 1800)"
+          echo "I $(curl -s -m 8 'http://127.0.0.1:8787/intraday?id=3711' | head -c 1200)"
+          echo "F $(curl -s -m 8 'http://127.0.0.1:8787/intraday?id=TXN' | head -c 600)"
+          cat live.log
