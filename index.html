@@ -50,7 +50,7 @@ h1,h2,h3{margin:0;line-height:1.15}.up{color:var(--up)}.dn{color:var(--dn)}.mu{c
 .pill button{border:0;background:none;color:#fff;min-height:48px;padding:0 18px;font-size:16px;cursor:pointer;display:flex;gap:6px;align-items:center}.pill button+button{border-left:1px solid #444}
 </style>
 <div class="app" id="app">
-<header class="top" id="topW"><div class="seg2" id="mode"><button data-m="live" aria-pressed="true">即時</button><button data-m="after">盤後</button></div>
+<header class="top" id="topW"><div class="seg2" id="mode"><button data-m="after" aria-pressed="true">自選股</button></div>
  <span class="mu nw" id="upd" style="font-size:13px"></span>
  <button class="ib" id="refBtn" aria-label="重新整理"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button></header>
 <p class="msg" id="msg" role="status"></p>
@@ -95,7 +95,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
   <button class="ib" id="bellBtn" aria-label="價位提醒"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></button></div>
   <div class="qt"><span id="sCandle"></span><div><div class="big" id="sPx"></div></div><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div class="cc" id="sChg"></div><div class="side" id="sSide"></div></div></div>
   <div class="tags" id="sTags"></div>
-  <nav class="stabs" id="stabs"><button data-t="rt">即時</button><button data-t="k">K線</button><button data-t="bb">多空</button><button data-t="inst">法人</button><button data-t="mg">融資券</button><button data-t="pat">型態</button></nav></div>
+  <nav class="stabs" id="stabs"><button data-t="k">K線</button><button data-t="bb">多空</button><button data-t="inst">法人</button><button data-t="mg">融資券</button><button data-t="pat">型態</button></nav></div>
  <div class="pane" id="p-rt"><div class="segs" id="rtSeg"><button data-v="book" aria-pressed="true">五檔</button><button data-v="tick">分時</button></div><div class="ro" id="rtRo"></div><div class="cvw" style="height:260px"><canvas id="rtCv" aria-label="當日走勢"></canvas></div><div id="rtBox"></div></div>
  <div class="pane" id="p-k"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div class="segs" id="kPer"><button data-v="d" aria-pressed="true">日</button><button data-v="w">週</button><button data-v="m">月</button></div><div class="segs" id="kOv"><button data-v="pat" aria-pressed="true">型態線</button><button data-v="bb">布林</button></div></div>
   <div class="ro" id="kRo"></div><div class="cvw" style="height:clamp(380px,62vh,560px)"><canvas id="kCv" aria-label="K線圖"></canvas></div>
@@ -113,7 +113,6 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 .set .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;font-weight:600;font-size:15px}.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
 </style>
 <section class="view set" id="v-settings" hidden>
- <h2>即時報價</h2><div class="card"><p class="mu" style="margin:0;font-size:14px">家裡主機的即時報價網址。設定後盤中每 5 秒更新股價、當日走勢、五檔與成交明細。</p><label for="liveUrl">伺服器網址</label><input id="liveUrl" placeholder="https://你的主機.ts.net" autocomplete="off" autocapitalize="off"><div class="row2"><button class="btn pri" id="liveSave">儲存並測試</button><button class="btn" id="liveClear">停用</button></div><p class="mu" id="liveMsg" style="font-size:14px"></p></div>
  <h2>同步與推播</h2><div class="card"><p class="mu" style="margin:0;font-size:14px">新增／刪除股票、自選清單與價位提醒會同步到每日排程。權杖只存在這支手機。</p><label for="ghRepo">GitHub 專案</label><input id="ghRepo" placeholder="帳號/pattern-radar" autocomplete="off" autocapitalize="off"><label for="ghTok">GitHub 權杖</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off">
   <div class="row2"><button class="btn pri" id="ghSave">儲存並測試</button><button class="btn" id="ghRun">立即抓最新資料</button><button class="btn" id="ghClear">清除設定</button></div><p class="mu" id="syncMsg" style="font-size:14px"></p></div>
  <h2>說明</h2><div class="card" style="font-size:14px"><p style="margin-top:0">盤後燈號、多空條件與型態都是型態雷達自己的規則，以收盤資料計算，只供參考，不構成投資建議。</p><p style="margin-bottom:0" class="mu">主力、分點、券商目標價、營收與 EPS 尚未提供。</p></div>
@@ -134,7 +133,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 .af{display:flex;gap:6px;flex-wrap:wrap}.af input,.af select{flex:1 1 90px;min-height:46px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2)}
 </style>
 <div class="dock" id="dock"><div class="in">
- <div class="ix" id="ix"><div class="ixt"><div class="sc" id="ixTabs"><button data-i="TAIEX" aria-pressed="true">加權指數</button><button data-i="TPEX">櫃買指數</button><button data-i="TXF">台指期</button><button data-i="TXN">台指夜盤</button></div><button class="ib" id="ixFold" aria-label="收合指數面板"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button></div>
+ <div class="ix" id="ix"><div class="ixt"><div class="sc" id="ixTabs"><button data-i="TAIEX" aria-pressed="true">加權指數</button><button data-i="TXF">台指期</button><button data-i="TXN">台指夜盤</button></div><button class="ib" id="ixFold" aria-label="收合指數面板"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button></div>
   <div class="ixb" id="ixb"><div class="cvw"><canvas id="ixCv" aria-label="指數當日走勢"></canvas></div><div class="ixs" id="ixs"></div></div></div>
  <nav class="tabs" id="tabs">
   <button data-v="watch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>自選股</button>
@@ -160,7 +159,7 @@ const isUS=id=>/^\^?[A-Z][A-Z0-9.\-]{0,9}$/.test(id)&&!['TAIEX','TPEX'].includes
 const fc=(id,ref,v)=>v==null||isNaN(v)?'—':isUS(id)?v.toFixed(2):(ref>=500&&Number.isInteger(+v.toFixed(2)))?v.toFixed(0):Math.abs(v*10-Math.round(v*10))<1e-6?v.toFixed(1):v.toFixed(2);
 const fp=(id,p)=>p==null||isNaN(p)?'—':isUS(id)?p.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):fmt(p);
 const S={sel:null,custom:[],li:0,edit:false,sort:null,mode:'live',tab:'k',per:'d',ov:{pat:1,bb:0},sub:'vol',rt:'book',inst:'f',mgv:'m',ix:'TAIEX',fold:false};
-try{const u=JSON.parse(localStorage.getItem('pr-ui')||'{}');Object.assign(S,{mode:u.mode||'live',tab:u.tab||'k',sub:u.sub||'vol',ix:u.ix||'TAIEX',fold:!!u.fold})}catch(e){}
+try{const u=JSON.parse(localStorage.getItem('pr-ui')||'{}');Object.assign(S,{mode:'after',tab:u.tab==='rt'?'k':(u.tab||'k'),sub:u.sub||'vol',ix:['TAIEX','TXF','TXN'].includes(u.ix)?u.ix:'TAIEX',fold:!!u.fold})}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('pr-ui',JSON.stringify({mode:S.mode,tab:S.tab,sub:S.sub,ix:S.ix,fold:S.fold}))}catch(e){}};
 const analyze=b=>Engine.analyze(b,{k:3,look:40});
 let FUT=null,DATA={},UPD=null,MG=null,CH=null,LISTS=[],STOCKS=[],MB=null,MKT=null;const DB={};
@@ -261,11 +260,11 @@ function drawIntra(cv,pts,ref,opt={}){const c=cvs(cv);if(!c)return;const{g,W,H}=
  if(opt.avg){let sv=0,sa=0,prevV=null,av=[];for(const x of pts){if(x[2]!=null){const dv=prevV==null?x[2]:Math.max(0,x[2]-prevV);prevV=x[2];sv+=dv;sa+=dv*x[1]}av.push(sv?sa/sv:x[1])}g.strokeStyle=C.mu;g.lineWidth=1.2;g.beginPath();pts.forEach((x,i)=>i?g.lineTo(X(x[0]),Y(av[i])):g.moveTo(X(x[0]),Y(av[i])));g.stroke()}
  const lf=v=>v>=1000?Math.round(v).toString():fmt(v);g.textAlign='right';if(Math.abs(yr-(top+9))>14){g.fillStyle=C.up;g.fillText(lf(hi-pad),pl-4,top+9)}g.fillStyle=C.ink;g.fillText(lf(ref),pl-4,yr+4);if(Math.abs(yr-(pb-2))>14){g.fillStyle=C.dn;g.fillText(lf(lo+pad),pl-4,pb-2)}
  if(opt.vol){let pv=null;const dvs=pts.map(x=>{const d=x[2]==null||pv==null?0:Math.max(0,x[2]-pv);if(x[2]!=null)pv=x[2];return d}),vm=Math.max(1,...dvs),vt=H-vh-(opt.xl?18:0)+4,vb=H-(opt.xl?18:0);g.fillStyle=C.ac;g.globalAlpha=.7;pts.forEach((x,i)=>{const hh=dvs[i]/vm*(vb-vt);g.fillRect(X(x[0])-.6,vb-hh,1.2,hh)});g.globalAlpha=1}
- if(opt.xl){g.fillStyle=C.mu;g.textAlign='center';(opt.labels||['9','10','11','12','13']).forEach((t,i)=>g.fillText(t,X(i*60),H-4))}
+ if(opt.xl){g.fillStyle=C.mu;g.textAlign='center';(opt.labels||['9','10','11','12','13']).forEach((t,i)=>g.fillText(t,X(opt.lx?opt.lx[i]:i*60),H-4))}
  const L=pts.at(-1);g.fillStyle=L[1]>=ref?C.up:C.dn;g.beginPath();g.arc(X(L[0]),Y(L[1]),3,0,7);g.fill();g.textAlign='left'}
 
 /* ---------- 即時報價 ---------- */
-let LIVE=null,liveT=null,IXD={};const liveUrl=()=>{try{return localStorage.getItem('pr-live')||''}catch(e){return''}};
+let LIVE=null,liveT=null,IXD={};const liveUrl=()=>'';
 async function jget(path){const u=liveUrl();if(!u)return null;const c=new AbortController(),to=setTimeout(()=>c.abort(),6000);try{const r=await fetch(u.replace(/\/$/,'')+path,{cache:'no-store',signal:c.signal});return await r.json()}catch(e){return null}finally{clearTimeout(to)}}
 async function pollLive(){if(!liveUrl()||document.visibilityState!=='visible')return;const j=await jget('/quotes');if(j){LIVE=j;applyLive()}
  if(!S.fold){const d=await jget('/intraday?id='+encodeURIComponent(ixId()));if(d)IXD[ixId()]=d;renderIx()}
@@ -315,9 +314,10 @@ function renderIx(){$('#ix').classList.toggle('fold',S.fold);$('#ixb').hidden=S.
  document.documentElement.style.setProperty('--bot',S.fold?'100px':'250px');if(S.fold)return;
  const id=S.ix,L=lq(id),D=IXD[id];let p=L?.p,chg=L?.chg,pct=L?.pct,h=L?.h,l=L?.l,v=L?.v,ref=L?.y;
  if(p==null){if(id==='TAIEX'&&DB.TAIEX){const c=cur(DB.TAIEX);p=c.p;chg=c.chg;pct=c.pct;h=c.h;l=c.l;ref=c.y}else if((id==='TXF'||id==='TXN')&&FUT){const f=id==='TXF'?FUT.day:FUT.night;if(f){p=f.c;chg=f.chg;pct=f.pct;h=f.h;l=f.l;ref=f.c-f.chg}}}
- const k=cls(chg);$('#ixs').innerHTML=p!=null?`<div class="p ${k}" style="display:block">${p.toLocaleString(undefined,{maximumFractionDigits:2})}</div><div class="${k}"><span>${arr(chg)}${Math.abs(chg??0).toLocaleString(undefined,{maximumFractionDigits:2})}</span><span>${sgn(pct)}</span></div><div><span class="mu">最高</span><span class="up">${h!=null?h.toLocaleString():'—'}</span></div><div><span class="mu">最低</span><span class="dn">${l!=null?l.toLocaleString():'—'}</span></div>${v?`<div><span class="mu">${id.startsWith('TX')?'總量':'總量(張)'}</span><span>${Math.round(v).toLocaleString()}</span></div>`:''}${L?'':'<div class="mu" style="font-size:12px">收盤資料</div>'}`:'<div class="mu">尚無資料</div>';
+ const k=cls(chg);$('#ixs').innerHTML=p!=null?`<div class="p ${k}" style="display:block">${p.toLocaleString(undefined,{maximumFractionDigits:2})}</div><div class="${k}"><span>${arr(chg)}${Math.abs(chg??0).toLocaleString(undefined,{maximumFractionDigits:2})}</span><span>${sgn(pct)}</span></div><div><span class="mu">最高</span><span class="up">${h!=null?h.toLocaleString():'—'}</span></div><div><span class="mu">最低</span><span class="dn">${l!=null?l.toLocaleString():'—'}</span></div>${v?`<div><span class="mu">${id.startsWith('TX')?'總量':'總量(張)'}</span><span>${Math.round(v).toLocaleString()}</span></div>`:''}<div class="mu" style="font-size:12px">${id==='TAIEX'?'近 60 日收盤':'收盤資料'}</div>`:'<div class="mu">尚無資料</div>';
  const span=id==='TXF'?300:id==='TXN'?840:270,labels=id==='TXF'?['8:45','9:45','10:45','11:45','12:45','13:45']:id==='TXN'?['15','16','17','18','19','20','21','22','23','0','1','2','3','4','5']:null;
- drawIntra($('#ixCv'),D?.pts||L?.s,ref,{span,pl:46,xl:true,labels:labels&&labels.filter((x,i)=>id!=='TXN'||i%2===0),empty:liveUrl()?'尚無當日走勢':'設定即時報價後顯示當日走勢'})}
+ if(id==='TAIEX'&&DB.TAIEX&&DB.TAIEX.bars.length>61){const B=DB.TAIEX.bars.slice(-61),pts=B.slice(1).map((q,i)=>[i,q.c]);drawIntra($('#ixCv'),pts,B[0].c,{span:59,pl:46,xl:true,labels:[md(B[1].t),md(B[30].t),md(B[60].t)],lx:[5,29,54],empty:''});return}
+ drawIntra($('#ixCv'),null,null,{empty:'只有收盤資料'})}
 $('#ixTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ix=b.dataset.i;saveUI();renderIx();pollLive()});
 $('#ixFold').addEventListener('click',()=>{S.fold=!S.fold;saveUI();renderIx()});
 
@@ -514,12 +514,9 @@ $('#ghSave').addEventListener('click',async()=>{const repo=$('#ghRepo').value.tr
  m.textContent='測試中…';try{const w=await ghGet('watchlist.json');m.textContent=`連線成功，雲端清單有 ${w.json.stocks.length} 檔。`;STOCKS=[];await boot()}catch(e){m.textContent='連線失敗：'+(/fetch|Load failed/i.test(e.message)?'網路連線失敗':e.message)}});
 $('#ghRun').addEventListener('click',async()=>{if(!ghCfg()){$('#syncMsg').textContent='請先儲存設定。';return}try{await ghRun([]);$('#syncMsg').textContent='已啟動，完成後會自動更新畫面。'}catch(e){$('#syncMsg').textContent=e.message}});
 $('#ghClear').addEventListener('click',()=>{try{localStorage.removeItem('pr-gh')}catch(e){}$('#ghRepo').value='';$('#ghTok').value='';$('#syncMsg').textContent='已清除。'});
-$('#liveSave').addEventListener('click',async()=>{const u=$('#liveUrl').value.trim().replace(/\/$/,''),m=$('#liveMsg');if(!/^https:\/\//.test(u)){m.textContent='網址要以 https:// 開頭。';return}
- m.textContent='測試中…';try{const r=await fetch(u+'/quotes',{cache:'no-store'});const j=await r.json();try{localStorage.setItem('pr-live',u)}catch(e){}m.textContent=`連線成功：台股 ${Object.values(j.q).filter(x=>x.src==='twse').length} 檔、美股 ${Object.values(j.q).filter(x=>x.src==='yahoo').length} 檔${j.fut?`、台指期 ${j.fut.p}`:''}。`;startLive()}catch(e){m.textContent='連不到伺服器，請確認主機有開、網址正確。'}});
-$('#liveClear').addEventListener('click',()=>{try{localStorage.removeItem('pr-live')}catch(e){}clearInterval(liveT);LIVE=null;$('#liveUrl').value='';$('#liveMsg').textContent='已停用。';renderAll()});
-$('#liveUrl').value=liveUrl();
+
 async function autoFetch(){const g=ghCfg();if(!g||polling)return;const tw=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*6e4),dow=tw.getDay(),hm=tw.getHours()*60+tw.getMinutes(),today=ymd(tw);
- if(dow===0||dow===6)return;const needPx=hm>=14*60+40&&(!UPD||UPD<today),mgLast=MG?.series?.at(-1)?.d,needMg=hm>=21*60+40&&mgLast&&mgLast<today;if(!needPx&&!needMg)return;
+ if(dow===0||dow===6)return;const needPx=hm>=16*60+55&&(!UPD||UPD<today),mgLast=MG?.series?.at(-1)?.d,needMg=hm>=21*60+40&&mgLast&&mgLast<today;if(!needPx&&!needMg)return;
  let t=0;try{t=+localStorage.getItem('pr-auto')||0}catch(e){}if(Date.now()-t<20*6e4)return;try{localStorage.setItem('pr-auto',String(Date.now()))}catch(e){}
  try{const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/runs?status=in_progress&per_page=1&t=${Date.now()}`,{headers:ghH(g),cache:'no-store'});const j=r.ok?await r.json():null;
   if(j&&j.total_count){say('GitHub 正在更新資料，約一分鐘後自動重新整理。');setTimeout(()=>boot(),75000);return}say(needPx?'今天收盤資料還沒更新，正在自動抓取…':'正在補抓今天的融資維持率…');await ghRun([])}catch(e){say('自動更新失敗：'+e.message)}}
