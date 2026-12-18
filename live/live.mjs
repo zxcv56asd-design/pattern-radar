@@ -123,9 +123,27 @@ const futOpen = () => { const t = hm(), d = tw().getDay(); return (d >= 1 && d <
 const usOpen = () => { const t = hm(), d = tw().getDay(); return (d >= 1 && d <= 5 && t >= 21 * 60 + 25) || (d >= 2 && d <= 6 && t < 5 * 60 + 5); };
 async function loop(fn, every, open) { for (;;) { const t0 = Date.now(); if (open()) await fn(); await sleep(Math.max(500, every - (Date.now() - t0))); } }
 
-await misCookie(); await loadList();
+// 程式中途才啟動時，用 Yahoo 的一分鐘線補上當天已經過去的走勢
+async function seedTW() {
+  for (const id of LIST.tw) {
+    if (SER[id]?.pts?.length > 5) continue;
+    const sym = id === 'TAIEX' ? '^TWII' : id === 'TPEX' ? '^TWOII' : id + (MKT[id] === 'otc' ? '.TWO' : '.TW');
+    try {
+      const j = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1m`, { headers: { 'User-Agent': UA } }).then(r => r.json());
+      const R = j?.chart?.result?.[0]; if (!R?.timestamp) continue;
+      const c = R.indicators.quote[0].close, v = R.indicators.quote[0].volume, off = 8 * 3600;
+      const d0 = new Date((R.timestamp[0] + off) * 1000), day = `${d0.getUTCFullYear()}${String(d0.getUTCMonth() + 1).padStart(2, '0')}${String(d0.getUTCDate()).padStart(2, '0')}`;
+      if (day !== today()) continue;
+      let cum = 0; const pts = [];
+      R.timestamp.forEach((t, i) => { if (c[i] == null) return; const d = new Date((t + off) * 1000), m = d.getUTCHours() * 60 + d.getUTCMinutes() - 540; cum += (v[i] || 0) / 1000; if (m >= 0 && m <= 275) pts.push([m, +c[i].toFixed(2), id === 'TAIEX' || id === 'TPEX' ? null : Math.round(cum)]); });
+      if (pts.length) SER[id] = { day, pts };
+    } catch { }
+    await sleep(300);
+  }
+}
+await misCookie(); await loadList(); await seedTW();
 await Promise.all([pollTW(), pollFut(), pollUS()]);   // 啟動時先抓一次，收盤後也有最後價格
-setInterval(loadList, LIST_EVERY);
+setInterval(async () => { await loadList(); await seedTW(); }, LIST_EVERY);
 loop(pollTW, TW_EVERY, twOpen); loop(pollFut, FUT_EVERY, futOpen); loop(pollUS, US_EVERY, usOpen);
 
 // 列表用的走勢小圖：每 5 分鐘取一點

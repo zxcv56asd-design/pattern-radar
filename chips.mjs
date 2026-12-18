@@ -3,7 +3,7 @@
 // 全市場原始資料存在 chips_cache.json（只給排程用），App 讀的 chips.json 只放自選股
 import fs from 'node:fs';
 
-const DAYS = 20;
+const DAYS = 60;
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const num = s => parseFloat(String(s ?? '').replace(/,/g, ''));
@@ -48,7 +48,8 @@ async function oneDay(iso) {
   if (om) { const f = om.fields, a = f.indexOf('資餘額'), ap = f.indexOf('前資餘額(張)'), b = f.indexOf('券餘額'), bp = f.indexOf('前券餘額(張)');
     for (const r of om.data) { const mb = num(r[a]), sb = num(r[b]); day.M[code(r[0])] = [mb, mb - num(r[ap]), sb, sb - num(r[bp])]; } }
   await sleep(2000);
-  const ok = Object.keys(day.T).length > 100;
+  day.tse = !!t86 && t86.data.length > 100; day.otc = !!ot && ot.data.length > 100; day.mt = !!mt; day.om = !!om;
+  const ok = day.tse || day.otc;
   console.log(iso, `法人 ${Object.keys(day.T).length} 檔、融資融券 ${Object.keys(day.M).length} 檔`, day.mk ? `大盤法人 ${day.mk.join(' / ')} 億` : '');
   return ok ? day : null;
 }
@@ -57,9 +58,11 @@ const D = read('data.json', { stocks: {} });
 const W = read('watchlist.json', { stocks: [] });
 const CC = read('chips_cache.json', { days: {} });
 const dates = (D.stocks.TAIEX?.b || []).map(r => r.slice(0, 10)).slice(-DAYS);
-const todo = dates.filter(d => !CC.days[d]);
+// 證交所法人資料常在下午才公布：當天只抓到一半的，下次會補抓
+const done = x => x && x.tse && x.otc && x.mt && x.om;
+const todo = dates.filter(d => !done(CC.days[d]));
 console.log(`籌碼：要抓 ${todo.length} 天`);
-for (const d of todo) { const x = await oneDay(d); if (x) CC.days[d] = x; }
+for (const d of todo) { const x = await oneDay(d); if (x) { const o = CC.days[d]; if (o && !x.tse && o.tse) { Object.assign(o.T, x.T); continue; } CC.days[d] = x; } }
 for (const d of Object.keys(CC.days)) if (!dates.includes(d)) delete CC.days[d];
 fs.writeFileSync('chips_cache.json', JSON.stringify(CC));
 
