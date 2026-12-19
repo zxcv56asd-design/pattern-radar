@@ -26,11 +26,11 @@ async function yahoo(sym) {
     return out.length > 30 ? out : null;
   } catch { return null; }
 }
-const ids = ['TAIEX', ...WL.stocks.map(w => String(w.id)).filter(id => id !== 'TAIEX')];
+const ids = [...new Set(['TAIEX', '^SOX', ...WL.stocks.map(w => String(w.id)).filter(id => id !== 'TAIEX')])];
 for (const id of ids) {
   if (ONLY.length && !ONLY.includes(id)) continue;
   const last = IDX[id], age = last ? (Date.parse(today) - Date.parse(last)) / 864e5 : 1e9;
-  if (fs.existsSync(histFile(id)) && age < 30) continue;
+  if (fs.existsSync(histFile(id)) && age < (id === '^SOX' ? 1 : 30)) continue; // 費半每天更新（SAR 策略的過濾條件要用）
   const syms = id === 'TAIEX' ? ['^TWII'] : isUS(id) ? [id] : D.stocks[id]?.mkt === 'otc' ? [id + '.TWO', id + '.TW'] : [id + '.TW', id + '.TWO'];
   let rows = null; for (const s of syms) { rows = await yahoo(s); if (rows) break; await sleep(600); }
   if (!rows) { console.log(`hist ${id}: 抓不到`); continue; }
