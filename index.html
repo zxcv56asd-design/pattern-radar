@@ -248,7 +248,7 @@ function candle(c,w=12,h=46){if(!c||c.h==null||c.l==null||c.h===c.l&&c.o===c.p)r
 let SPID=0;function spark(pts,ref,w=112,h=46,span=270){if(!pts||pts.length<2||ref==null)return'<svg width="'+w+'" height="'+h+'"></svg>';const ps=pts.map(x=>x[1]);let lo=Math.min(ref,...ps),hi=Math.max(ref,...ps);if(hi===lo){hi+=1;lo-=1}
  const sp=Math.max(span,pts.at(-1)[0]),X=m=>(m/sp*w).toFixed(1),Y=v=>(2+(hi-v)/(hi-lo)*(h-4)).toFixed(1),yr=Y(ref),line=pts.map(x=>X(x[0])+','+Y(x[1])).join(' '),id='sp'+(SPID++);
  return`<svg width="${w}" height="${h}" aria-hidden="true"><defs><clipPath id="${id}a"><rect x="0" y="0" width="${w}" height="${yr}"/></clipPath><clipPath id="${id}b"><rect x="0" y="${yr}" width="${w}" height="${h}"/></clipPath></defs><line x1="0" x2="${w}" y1="${yr}" y2="${yr}" stroke="var(--mu)" stroke-dasharray="3 3" stroke-width="1"/><polyline points="${line}" fill="none" stroke="var(--up)" stroke-width="1.5" clip-path="url(#${id}a)"/><polyline points="${line}" fill="none" stroke="var(--dn)" stroke-width="1.5" clip-path="url(#${id}b)"/></svg>`}
-function cvs(cv){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W||!H)return null;cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);g.font='11px Inter,"Noto Sans TC",sans-serif';return{g,W,H}}
+function cvs(cv){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W||!H)return null;const pw=Math.round(W*dp),ph=Math.round(H*dp);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);g.font='11px Inter,"Noto Sans TC",sans-serif';return{g,W,H}}
 const C={};const colors=()=>{['ink','mu','ln','up','dn','ac','am','sr','pt','fill','pn','pn2'].forEach(k=>C[k]=col('--'+k))};
 // 當日走勢圖（股票、指數、期貨共用）
 function drawIntra(cv,pts,ref,opt={}){const c=cvs(cv);if(!c)return;const{g,W,H}=c;colors();if(!pts||!pts.length||ref==null){g.fillStyle=C.mu;g.font='14px Inter,"Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(opt.empty||'尚無當日走勢',W/2,H/2);return}
@@ -325,9 +325,9 @@ $('#ixTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#ixFold').addEventListener('click',()=>{S.fold=!S.fold;saveUI();renderIx()});
 
 /* ---------- 技術指標 ---------- */
-const MA=(c,n)=>c.map((_,i)=>i<n-1?null:c.slice(i-n+1,i+1).reduce((a,b)=>a+b,0)/n);
+const MA=(c,n)=>{let s=0;return c.map((v,i)=>{s+=v;if(i>=n)s-=c[i-n];return i<n-1?null:s/n})};
 const EMA=(c,n)=>{const k=2/(n+1);let e=null;return c.map(v=>e=e==null?v:v*k+e*(1-k))};
-function indic(b){const c=b.map(q=>q.c),dif=EMA(c,12).map((v,i)=>v-EMA(c,26)[i]),dea=EMA(dif,9),K=[],D=[];let k=50,d=50;
+function indic(b){const c=b.map(q=>q.c),e26=EMA(c,26),dif=EMA(c,12).map((v,i)=>v-e26[i]),dea=EMA(dif,9),K=[],D=[];let k=50,d=50;
  b.forEach((q,i)=>{const s=b.slice(Math.max(0,i-8),i+1),H=Math.max(...s.map(x=>x.h)),L=Math.min(...s.map(x=>x.l)),rsv=H===L?50:(q.c-L)/(H-L)*100;k=k*2/3+rsv/3;d=d*2/3+k/3;K.push(k);D.push(d)});
  const rsi=n=>{let up=0,dn=0;return c.map((v,i)=>{if(!i)return null;const ch=v-c[i-1];if(i<=n){up+=Math.max(ch,0);dn+=Math.max(-ch,0);return i<n?null:100-100/(1+up/(dn||1e-9))}up=(up*(n-1)+Math.max(ch,0))/n;dn=(dn*(n-1)+Math.max(-ch,0))/n;return 100-100/(1+up/(dn||1e-9))})};
  const m20=MA(c,20),sd=c.map((_,i)=>i<19?null:Math.sqrt(c.slice(i-19,i+1).reduce((a,v)=>a+(v-m20[i])**2,0)/20));
@@ -367,11 +367,12 @@ function renderRt(){const d=DB[S.sel];if(!d)return;document.querySelectorAll('#r
 $('#rtSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.rt=b.dataset.v;renderRt()});
 // K線
 async function loadHist(d){if(d.full||d.histTry||!d.bars.length)return;d.histTry=1;const j=await getFile('hist/'+d.id.replace(/\^/g,'_')+'.json');if(!j?.rows)return;const f0=ymd(d.bars[0].t),old=j.rows.filter(r=>r.slice(0,10)<f0).map(row);if(!old.length)return;d.full=[...old,...d.bars];if(S.sel===d.id&&S.tab==='k'&&!$('#v-stock').hidden)drawK()}
+let KC={},kRaf=0;const kDraw=()=>{if(!kRaf)kRaf=requestAnimationFrame(()=>{kRaf=0;drawK()})};
 let KG=null,khov=null,KSEL=null,KPD=null;const KZ={n:null,off:0},PTR=new Map();let PINCH=null;
 function renderK(){const d=DB[S.sel];if(!d)return;loadHist(d);document.querySelectorAll('#kPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.per));document.querySelectorAll('#kOv button').forEach(b=>b.setAttribute('aria-pressed',!!S.ov[b.dataset.v]));document.querySelectorAll('#kSub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.sub));renderKPats();drawK()}
-function drawK(){const d=DB[S.sel],cv=$('#kCv');if(!d)return;const c=cvs(cv);if(!c)return;const{g,W,H}=c;colors();const FB=d.full||d.bars,b=agg(FB,S.per),N=b.length,PO=FB.length-d.bars.length,Xp=i=>X(i+PO);
+function drawK(){const d=DB[S.sel],cv=$('#kCv');if(!d)return;const c=cvs(cv);if(!c)return;const{g,W,H}=c;colors();const FB=d.full||d.bars,kk=d.id+S.per+FB.length;if(KC.k!==kk){const bb=agg(FB,S.per);KC={k:kk,b:bb,I:bb.length>=10?indic(bb):null}}const b=KC.b,N=b.length,PO=FB.length-d.bars.length,Xp=i=>X(i+PO);
  if(N<10){g.fillStyle=C.mu;g.textAlign='center';g.fillText(N?'K線不足':'還沒有資料',W/2,H/2);$('#kRo').textContent='';return}
- const I=indic(b),vis=KZ.n=Math.max(15,Math.min(N,KZ.n||(S.per==='d'?80:60))),off=KZ.off=Math.max(0,Math.min(N-vis,Math.round(KZ.off))),E=N-off,s=E-vis,cnt=E-s+2,pr=52,pl=4,bw=(W-pl-pr)/cnt,X=i=>pl+(i-s+.5)*bw,mainB=H*.62,subT=mainB+40,subB=H-4;
+ const I=KC.I,vis=KZ.n=Math.max(15,Math.min(N,KZ.n||(S.per==='d'?80:60))),off=KZ.off=Math.max(0,Math.min(N-vis,Math.round(KZ.off))),E=N-off,s=E-vis,cnt=E-s+2,pr=52,pl=4,bw=(W-pl-pr)/cnt,X=i=>pl+(i-s+.5)*bw,mainB=H*.62,subT=mainB+40,subB=H-4;
  let hi=-Infinity,lo=Infinity;for(let i=s;i<E;i++){hi=Math.max(hi,b[i].h,S.ov.bb?I.bbu[i]??-Infinity:-Infinity);lo=Math.min(lo,b[i].l,S.ov.bb?I.bbl[i]??Infinity:Infinity)}const pd=(hi-lo)*.06;hi+=pd;lo-=pd;const Y=v=>6+(hi-v)/(hi-lo)*(mainB-6);
  g.lineWidth=1;g.strokeStyle=C.ln;g.fillStyle=C.mu;g.textAlign='left';const st0=(hi-lo)/4,e10=10**Math.floor(Math.log10(st0)),fr=st0/e10,step=(fr<1.5?1:fr<3?2:fr<7?5:10)*e10;
  for(let p=Math.ceil(lo/step)*step;p<hi;p+=step){const y=Math.round(Y(p))+.5;g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.fillText(p>=1000?Math.round(p):fmt(p),W-pr+4,y+4)}
@@ -402,23 +403,23 @@ function drawK(){const d=DB[S.sel],cv=$('#kCv');if(!d)return;const c=cvs(cv);if(
 const kIdx=e=>{const r=$('#kCv').getBoundingClientRect(),i=KG.s+Math.floor((e.clientX-r.left-KG.pl)/KG.bw);return Math.max(KG.s,Math.min(KG.N-1,i))};
 // 觸控：點一下選K棒（十字線會停住），左右拖曳移動；點在型態線/支撐壓力附近就選那條線
 // 觸控：雙指縮放；單指左右拖曳＝捲動K線（已固定十字線時＝移動十字線）；點一下＝固定/取消十字線，點在線附近＝選那條線
-const zoomTo=(n,anchor,fx)=>{if(!KG)return;const N=KG.full;n=Math.max(15,Math.min(N,Math.round(n)));const s=Math.round(anchor-fx*n);KZ.n=n;KZ.off=N-Math.max(0,Math.min(N-n,s))-n;drawK()};
+const zoomTo=(n,anchor,fx)=>{if(!KG)return;const N=KG.full;n=Math.max(15,Math.min(N,Math.round(n)));const s=Math.round(anchor-fx*n);KZ.n=n;KZ.off=N-Math.max(0,Math.min(N-n,s))-n;kDraw()};
 const cvX=e=>e.clientX-$('#kCv').getBoundingClientRect().left;
 $('#kCv').addEventListener('pointerdown',e=>{if(!KG)return;PTR.set(e.pointerId,e.clientX);try{$('#kCv').setPointerCapture(e.pointerId)}catch(_){}
  if(PTR.size===2){const xs=[...PTR.values()],r=$('#kCv').getBoundingClientRect(),cx=(xs[0]+xs[1])/2-r.left,fx=(cx-KG.pl)/(KG.W-KG.pl-KG.pr);PINCH={d0:Math.abs(xs[0]-xs[1])||1,n0:KZ.n,anchor:KG.s+fx*KZ.n,fx};KPD=null;return}
  KPD={x:e.clientX,y:e.clientY,moved:false,off0:KZ.off}});
 $('#kCv').addEventListener('pointermove',e=>{if(!KG)return;if(PTR.has(e.pointerId))PTR.set(e.pointerId,e.clientX);
  if(PINCH&&PTR.size>=2){const xs=[...PTR.values()],d=Math.abs(xs[0]-xs[1])||1;zoomTo(PINCH.n0*PINCH.d0/d,PINCH.anchor,PINCH.fx);return}
- if(e.pointerType==='mouse'&&!KPD){khov=kIdx(e);drawK();return}if(!KPD)return;const dx=e.clientX-KPD.x;if(Math.abs(dx)>8)KPD.moved=true;if(!KPD.moved)return;
- if(khov!=null){khov=kIdx(e);drawK()}else{KZ.off=KPD.off0+dx/KG.bw;drawK()}});
+ if(e.pointerType==='mouse'&&!KPD){khov=kIdx(e);kDraw();return}if(!KPD)return;const dx=e.clientX-KPD.x;if(Math.abs(dx)>8)KPD.moved=true;if(!KPD.moved)return;
+ if(khov!=null){khov=kIdx(e);kDraw()}else{KZ.off=KPD.off0+dx/KG.bw;kDraw()}});
 const ptrEnd=e=>{PTR.delete(e.pointerId);if(PTR.size<2)PINCH=null};
 $('#kCv').addEventListener('pointerup',e=>{const wasPinch=!!PINCH||PTR.size>1;ptrEnd(e);if(!KG||!KPD||wasPinch){KPD=null;return}const pd=KPD;KPD=null;if(pd.moved)return;const r=$('#kCv').getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
  let best=null,bd=22;for(const s of KG.SEG){const dx=s.x2-s.x1,dy=s.y2-s.y1,t=Math.max(0,Math.min(1,((px-s.x1)*dx+(py-s.y1)*dy)/(dx*dx+dy*dy||1))),dd=Math.hypot(px-(s.x1+t*dx),py-(s.y1+t*dy));if(dd<bd){bd=dd;best=s.k}}
- if(best){KSEL=KSEL===best?null:best;renderKPats();drawK();return}const i=kIdx(e);khov=khov===i?null:i;drawK()});
+ if(best){KSEL=KSEL===best?null:best;renderKPats();kDraw();return}const i=kIdx(e);khov=khov===i?null:i;kDraw()});
 $('#kCv').addEventListener('pointercancel',e=>{ptrEnd(e);KPD=null});
-$('#kCv').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){khov=null;drawK()}});
+$('#kCv').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){khov=null;kDraw()}});
 $('#kCv').addEventListener('wheel',e=>{if(!KG)return;e.preventDefault();const fx=(cvX(e)-KG.pl)/(KG.W-KG.pl-KG.pr);zoomTo(KZ.n*(e.deltaY>0?1.15:1/1.15),KG.s+fx*KZ.n,fx)},{passive:false});
-document.querySelector('.kz').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b||!KG)return;const z=b.dataset.z;if(z==='end'){KZ.off=0;drawK();return}const fx=.85;zoomTo(KZ.n*(z==='in'?.7:1/.7),KG.s+fx*KZ.n,fx)});
+document.querySelector('.kz').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b||!KG)return;const z=b.dataset.z;if(z==='end'){KZ.off=0;kDraw();return}const fx=.85;zoomTo(KZ.n*(z==='in'?.7:1/.7),KG.s+fx*KZ.n,fx)});
 $('#kPats').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;KSEL=KSEL===b.dataset.k?null:b.dataset.k;if(KSEL&&!S.ov.pat){S.ov.pat=1;document.querySelectorAll('#kOv button').forEach(x=>x.setAttribute('aria-pressed',!!S.ov[x.dataset.v]))}if(KSEL&&S.per!=='d'){S.per='d';renderK();return}renderKPats();drawK()});
 function renderKPats(){const d=DB[S.sel];if(!d)return;const an=d.an,q=d.bars.at(-1);const P=an.pats.map((p,i)=>['p'+i,p.nm+(p.st==='up'?' ↑':p.st==='dn'?' ↓':'')]),L=an.lv.map((l,i)=>['l'+i,(l.k==='R'?'壓力 ':'支撐 ')+fmt(l.p)]);
  if(KSEL&&![...P,...L].some(x=>x[0]===KSEL))KSEL=null;
