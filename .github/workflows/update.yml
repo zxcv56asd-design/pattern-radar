@@ -33,6 +33,10 @@ jobs:
       - name: 籌碼（三大法人、融資融券）
         continue-on-error: true
         run: node chips.mjs
+      - name: 股票名稱清單（搜尋用）
+        if: ${{ inputs.only == '' || inputs.only == null }}
+        continue-on-error: true
+        run: node names.mjs
       - name: 長期日K（新股票或每 30 天）
         continue-on-error: true
         env:
@@ -53,7 +57,7 @@ jobs:
           git config user.name "pattern-radar-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json state.json watchlist.json margin.json
-          git add margin_cost.json chips.json chips_cache.json hist 2>/dev/null || true
+          git add margin_cost.json chips.json chips_cache.json hist names.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
           git commit -m "更新股價 $(TZ=Asia/Taipei date +%F)"
           for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 3; done
