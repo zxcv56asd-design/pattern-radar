@@ -71,10 +71,12 @@ h1,h2,h3{margin:0;line-height:1.15}.up{color:var(--up)}.dn{color:var(--dn)}.mu{c
 .qt .side{font-size:15px;line-height:1.6;text-align:right}.qt .side b{font-weight:600}
 .tags{display:flex;gap:8px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}.tags::-webkit-scrollbar{display:none}
 .tag{flex:none;font-size:14px;border:1px solid var(--ln);border-radius:999px;padding:4px 12px;white-space:nowrap}.tag.r{color:var(--up);border-color:color-mix(in srgb,var(--up) 50%,transparent)}.tag.g{color:var(--dn);border-color:color-mix(in srgb,var(--dn) 50%,transparent)}.tag.a{color:var(--am);border-color:color-mix(in srgb,var(--am) 50%,transparent)}.tag.b{color:var(--ac);border-color:color-mix(in srgb,var(--ac) 50%,transparent)}
-.stabs{display:flex;gap:26px;overflow-x:auto;padding:0 16px;border-bottom:1px solid var(--ln);background:var(--pn);scrollbar-width:none}.stabs::-webkit-scrollbar{display:none}
+.sh0{padding-top:env(safe-area-inset-top)}.stabs{position:sticky;top:0;z-index:8;padding-top:env(safe-area-inset-top);display:flex;gap:26px;overflow-x:auto;padding:0 16px;border-bottom:1px solid var(--ln);background:var(--pn);scrollbar-width:none}.stabs::-webkit-scrollbar{display:none}
 .stabs button{flex:none;border:0;background:none;color:var(--mu);font-size:17px;padding:12px 0;cursor:pointer;border-bottom:2px solid transparent}.stabs button[aria-pressed=true]{color:var(--ink);border-color:var(--am);font-weight:600}
 .pane{padding:12px 14px}
-.segs{display:inline-flex;background:var(--pn2);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}.segs button{border:0;background:none;min-height:36px;padding:0 13px;border-radius:8px;cursor:pointer;font-size:15px;color:var(--ink)}.segs button[aria-pressed=true]{background:color-mix(in srgb,var(--mu) 45%,transparent);font-weight:600}
+.segs{display:inline-flex;background:var(--pn2);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}.segs button{border:0;background:none;min-height:44px;padding:0 15px;border-radius:8px;cursor:pointer;font-size:15px;color:var(--ink)}.segs button[aria-pressed=true]{background:color-mix(in srgb,var(--mu) 45%,transparent);font-weight:600}
+.kch{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.kch::-webkit-scrollbar{display:none}.kch button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--ln);background:var(--pn2);font-size:15px;cursor:pointer;white-space:nowrap}.kch button[aria-pressed=true]{border-color:var(--am);color:var(--am);font-weight:600}.kch .hint{flex:none;align-self:center;font-size:13px;color:var(--mu)}
+.kinfo{background:var(--pn2);border-radius:12px;padding:12px 14px;margin-top:8px}.kinfo .ph{margin-bottom:4px}
 .ro{font-size:14px;min-height:22px;margin:8px 0 4px;white-space:nowrap;overflow-x:auto}
 .cvw{position:relative;width:100%}.cvw canvas{display:block;width:100%;height:100%;touch-action:pan-y}
 .note{background:var(--pn2);border-radius:12px;padding:12px 14px;margin-bottom:12px}.note h3{font-size:17px;display:flex;gap:8px;align-items:center}.note p{margin:6px 0 0;font-size:15px}
@@ -90,15 +92,15 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 .lvr{display:flex;justify-content:space-between;font-size:15px;padding:9px 0;border-bottom:1px solid var(--ln)}
 </style>
 <section class="view" id="v-stock" hidden>
- <div class="sh"><div class="shb"><button class="ib" id="backBtn" aria-label="返回"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <div class="sh0"><div class="shb"><button class="ib" id="backBtn" aria-label="返回"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="ttl"><button class="nav" id="prevS" aria-label="上一檔">◀</button><div><b id="sName"></b><span id="sId"></span></div><button class="nav" id="nextS" aria-label="下一檔">▶</button></div>
   <button class="ib" id="bellBtn" aria-label="價位提醒"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></button></div>
   <div class="qt"><span id="sCandle"></span><div><div class="big" id="sPx"></div></div><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div class="cc" id="sChg"></div><div class="side" id="sSide"></div></div></div>
   <div class="tags" id="sTags"></div>
-  <nav class="stabs" id="stabs"><button data-t="k">K線</button><button data-t="bb">多空</button><button data-t="inst">法人</button><button data-t="mg">融資券</button><button data-t="pat">型態</button></nav></div>
+  </div><nav class="stabs" id="stabs"><button data-t="k">K線</button><button data-t="bb">多空</button><button data-t="inst">法人</button><button data-t="mg">融資券</button><button data-t="pat">型態</button></nav>
  <div class="pane" id="p-rt"><div class="segs" id="rtSeg"><button data-v="book" aria-pressed="true">五檔</button><button data-v="tick">分時</button></div><div class="ro" id="rtRo"></div><div class="cvw" style="height:260px"><canvas id="rtCv" aria-label="當日走勢"></canvas></div><div id="rtBox"></div></div>
  <div class="pane" id="p-k"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div class="segs" id="kPer"><button data-v="d" aria-pressed="true">日</button><button data-v="w">週</button><button data-v="m">月</button></div><div class="segs" id="kOv"><button data-v="pat" aria-pressed="true">型態線</button><button data-v="bb">布林</button></div></div>
-  <div class="ro" id="kRo"></div><div class="cvw" style="height:clamp(380px,62vh,560px)"><canvas id="kCv" aria-label="K線圖"></canvas></div>
+  <div class="kch" id="kPats"></div><div id="kInfo"></div><div class="ro" id="kRo"></div><div class="cvw" style="height:clamp(380px,62vh,560px)"><canvas id="kCv" aria-label="K線圖"></canvas></div>
   <div class="segs" id="kSub" style="margin-top:8px"><button data-v="vol" aria-pressed="true">成交量</button><button data-v="macd">MACD</button><button data-v="kd">KD</button><button data-v="rsi">RSI</button><button data-v="inst">法人</button></div></div>
  <div class="pane" id="p-bb"></div>
  <div class="pane" id="p-inst"></div>
@@ -348,7 +350,7 @@ function tagsOf(d){const T=[],an=d.an,ch=chipsOf(d.id);if(d.id==='TAIEX')T.push(
  if(ch){let k=0;for(let i=ch.tot.length-1;i>=0&&ch.tot[i]>0;i--)k++;let j=0;for(let i=ch.tot.length-1;i>=0&&ch.tot[i]<0;i--)j++;if(k>=3)T.push([`法人連買 ${k} 日`,'a']);if(j>=3)T.push([`法人連賣 ${j} 日`,'g'])}
  const q=d.bars.at(-1);if(q){const R=an.lv.find(l=>l.k==='R');if(R&&(R.p/q.c-1)<.03)T.push(['接近壓力','a']);const h20=Math.max(...d.bars.slice(-21,-1).map(x=>x.h));if(q.c>h20)T.push(['創 20 日新高','r'])}
  return T}
-function renderStock(){const d=DB[S.sel];if(!d){location.hash='watch';return}renderHead();
+function renderStock(){if(renderStock.last!==S.sel){KSEL=null;khov=null;renderStock.last=S.sel}const d=DB[S.sel];if(!d){location.hash='watch';return}renderHead();
  $('#sTags').innerHTML=tagsOf(d).map(([t,c])=>`<span class="tag ${c}">${esc(t)}</span>`).join('');
  document.querySelectorAll('#stabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===S.tab));for(const t of['rt','k','bb','inst','mg','pat'])$('#p-'+t).hidden=t!==S.tab;
  ({rt:()=>{RTD=null;renderRt();pollLive()},k:renderK,bb:renderBB,inst:renderInst,mg:renderMg,pat:renderPat})[S.tab]()}
@@ -363,8 +365,8 @@ function renderRt(){const d=DB[S.sel];if(!d)return;document.querySelectorAll('#r
   :(T.length?`<table><thead><tr><th>時間</th><th>買價</th><th>賣價</th><th>成交</th><th>量</th></tr></thead><tbody>${T.slice(0,40).map(t=>`<tr><td>${esc(t[0])}</td><td>${fp(d.id,t[3])}</td><td>${fp(d.id,t[4])}</td><td class="${cls(t[1]-ref)}">${fp(d.id,t[1])}</td><td class="${cls(t[1]-ref)}">${t[2]}</td></tr>`).join('')}</tbody></table>`:'<p class="mu">伺服器開著時才會累積成交明細。</p>')}
 $('#rtSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.rt=b.dataset.v;renderRt()});
 // K線
-let KG=null,khov=null;
-function renderK(){const d=DB[S.sel];if(!d)return;document.querySelectorAll('#kPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.per));document.querySelectorAll('#kOv button').forEach(b=>b.setAttribute('aria-pressed',!!S.ov[b.dataset.v]));document.querySelectorAll('#kSub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.sub));drawK()}
+let KG=null,khov=null,KSEL=null,KPD=null;
+function renderK(){const d=DB[S.sel];if(!d)return;document.querySelectorAll('#kPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.per));document.querySelectorAll('#kOv button').forEach(b=>b.setAttribute('aria-pressed',!!S.ov[b.dataset.v]));document.querySelectorAll('#kSub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.sub));renderKPats();drawK()}
 function drawK(){const d=DB[S.sel],cv=$('#kCv');if(!d)return;const c=cvs(cv);if(!c)return;const{g,W,H}=c;colors();const b=agg(d.bars,S.per),N=b.length;
  if(N<10){g.fillStyle=C.mu;g.textAlign='center';g.fillText(N?'K線不足':'還沒有資料',W/2,H/2);$('#kRo').textContent='';return}
  const I=indic(b),vis=S.per==='d'?80:60,s=Math.max(0,N-vis),cnt=N-s+2,pr=52,pl=4,bw=(W-pl-pr)/cnt,X=i=>pl+(i-s+.5)*bw,mainB=H*.62,subT=mainB+40,subB=H-4;
@@ -377,11 +379,13 @@ function drawK(){const d=DB[S.sel],cv=$('#kCv');if(!d)return;const c=cvs(cv);if(
  const MC={5:'#3fa9f5',10:'#8fd19e',20:'#f0f0f0',60:'#e6c84a'};if(!matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='dark'){MC[20]='#333'}
  for(const n of[5,10,20,60])line(I.ma[n],MC[n]);if(S.ov.bb){line(I.bbu,'#38c5e0',1.2);line(I.bbl,'#38c5e0',1.2)}
  for(let i=s;i<N;i++){const q=b[i],x=X(i),up=q.c>=q.o;g.strokeStyle=g.fillStyle=up?C.up:C.dn;g.lineWidth=1;g.beginPath();g.moveTo(Math.round(x)+.5,Y(q.h));g.lineTo(Math.round(x)+.5,Y(q.l));g.stroke();const y1=Y(Math.max(q.o,q.c)),y2=Y(Math.min(q.o,q.c));g.fillRect(x-bw*.36,y1,Math.max(1,bw*.72),Math.max(1,y2-y1))}
- if(S.ov.pat&&S.per==='d'){for(const p of d.an.pats){if(p.type==='tr'){const a=Math.max(p.x0,s),e=N-1+1.5;g.strokeStyle=C.ac;g.lineWidth=1.8;[p.u,p.l].forEach(L=>{g.beginPath();g.moveTo(X(a),Y(L.at(a)));g.lineTo(X(e),Y(L.at(e)));g.stroke()})}else{g.strokeStyle=C.pt;g.lineWidth=1.6;g.beginPath();p.pts.forEach((q,j)=>j?g.lineTo(X(q.i),Y(q.p)):g.moveTo(X(q.i),Y(q.p)));g.stroke();g.setLineDash([6,4]);g.beginPath();g.moveTo(X(p.pts[0].i),Y(p.neck.at(p.pts[0].i)));g.lineTo(X(N),Y(p.neck.at(N)));g.stroke();g.setLineDash([])}}
-  g.strokeStyle=C.sr;g.setLineDash([2,4]);d.an.lv.forEach(l=>{const y=Math.round(Y(l.p))+.5;g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke()});g.setLineDash([])}
+ const SEG=[];if(S.ov.pat&&S.per==='d'){const any=KSEL!=null,hl=k=>KSEL===k,seg=(k,x1,y1,x2,y2)=>SEG.push({k,x1,y1,x2,y2});
+  d.an.pats.forEach((p,pi)=>{const k='p'+pi,on=hl(k);g.globalAlpha=any&&!on?.35:1;if(p.type==='tr'){const a=Math.max(p.x0,s),e=N-1+1.5;g.strokeStyle=on?C.am:C.ac;g.lineWidth=on?3:1.8;[p.u,p.l].forEach(L=>{const x1=X(a),y1=Y(L.at(a)),x2=X(e),y2=Y(L.at(e));g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();seg(k,x1,y1,x2,y2)})}
+   else{g.strokeStyle=on?C.am:C.pt;g.lineWidth=on?3:1.6;g.beginPath();p.pts.forEach((q,j)=>{j?g.lineTo(X(q.i),Y(q.p)):g.moveTo(X(q.i),Y(q.p));if(j)seg(k,X(p.pts[j-1].i),Y(p.pts[j-1].p),X(q.i),Y(q.p))});g.stroke();g.setLineDash([6,4]);const x1=X(p.pts[0].i),y1=Y(p.neck.at(p.pts[0].i)),x2=X(N),y2=Y(p.neck.at(N));g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([]);seg(k,x1,y1,x2,y2)}});
+  d.an.lv.forEach((l,li)=>{const k='l'+li,on=hl(k),y=Math.round(Y(l.p))+.5;g.globalAlpha=any&&!on?.35:1;g.strokeStyle=on?C.am:C.sr;g.lineWidth=on?2.4:1;g.setLineDash(on?[]:[2,4]);g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();seg(k,pl,y,W-pr,y)});g.setLineDash([]);g.globalAlpha=1;g.lineWidth=1}
  let mi=s,mx=s;for(let i=s;i<N;i++){if(b[i].h>b[mx].h)mx=i;if(b[i].l<b[mi].l)mi=i}g.font='600 11px Inter,sans-serif';g.fillStyle=C.up;g.textAlign=X(mx)>W/2?'right':'left';g.fillText((X(mx)>W/2?'':'← ')+fp(d.id,b[mx].h)+(X(mx)>W/2?' →':''),X(mx)+(X(mx)>W/2?-4:4),Y(b[mx].h)+4);g.fillStyle=C.dn;g.textAlign=X(mi)>W/2?'right':'left';g.fillText((X(mi)>W/2?'':'← ')+fp(d.id,b[mi].l)+(X(mi)>W/2?' →':''),X(mi)+(X(mi)>W/2?-4:4),Y(b[mi].l)+12);g.textAlign='left';g.font='11px Inter,"Noto Sans TC",sans-serif';
- if(khov!=null&&khov>=s&&khov<N){g.strokeStyle=C.mu;g.setLineDash([3,3]);g.beginPath();g.moveTo(Math.round(X(khov))+.5,0);g.lineTo(Math.round(X(khov))+.5,H);g.stroke();g.setLineDash([])}
  g.restore();
+ if(khov!=null&&khov>=s&&khov<N){const x=Math.round(X(khov))+.5,y=Math.round(Y(b[khov].c))+.5;g.strokeStyle=C.ink;g.globalAlpha=.6;g.setLineDash([4,3]);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.setLineDash([]);g.globalAlpha=1;g.fillStyle=C.am;g.fillRect(W-pr+1,y-9,pr-1,18);g.fillStyle='#000';g.font='600 11px Inter,sans-serif';g.textAlign='left';g.fillText(fp(d.id,b[khov].c),W-pr+4,y+4);g.font='11px Inter,"Noto Sans TC",sans-serif'}
  // 副圖
  const h0=S.sub,sv=[];let sub={};const ch=chipsOf(d.id);
  if(h0==='vol'){const vm=Math.max(1,...b.slice(s).map(q=>q.v));for(let i=s;i<N;i++){const q=b[i],hh=q.v/vm*(subB-subT);g.fillStyle=q.c>=q.o?C.up:C.dn;g.fillRect(X(i)-bw*.36,subB-hh,Math.max(1,bw*.72),hh)}sub={t:`成交量 ${Math.round(b[khov??N-1].v).toLocaleString()}${isUS(d.id)?' 千股':' 張'}`,max:vm}}
@@ -391,10 +395,24 @@ function drawK(){const d=DB[S.sel],cv=$('#kCv');if(!d)return;const c=cvs(cv);if(
  if(h0==='rsi'){sl(I.r6,'#38c5e0',0,100);sl(I.r12,C.up,0,100);g.strokeStyle=C.ln;g.setLineDash([3,3]);for(const v of[30,70]){const y=subT+(100-v)/100*(subB-subT);g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke()}g.setLineDash([]);const k=khov??N-1;sub={t:`RSI6 ${(I.r6[k]??0).toFixed(1)}　RSI12 ${(I.r12[k]??0).toFixed(1)}`}}
  if(h0==='inst'){if(!ch||S.per!=='d'){g.fillStyle=C.mu;g.fillText(S.per!=='d'?'法人只顯示日線':'沒有法人資料',pl+4,subT+16)}else{const m=new Map(ch.dates.map((x,i)=>[x,ch.tot[i]])),vals=b.map(q=>m.get(ymd(q.t))??null),mm=Math.max(1,...vals.slice(s).filter(v=>v!=null).map(Math.abs)),Yz=v=>subT+(mm-v)/(2*mm)*(subB-subT);for(let i=s;i<N;i++){if(vals[i]==null)continue;g.fillStyle=vals[i]>=0?C.up:C.dn;const y0=Yz(0),y1=Yz(vals[i]);g.fillRect(X(i)-bw*.36,Math.min(y0,y1),Math.max(1,bw*.72),Math.max(1,Math.abs(y1-y0)))}const k=khov??N-1;sub={t:`三大法人 ${vals[k]==null?'—':kfmt(vals[k])+' 張'}`}}}
  g.fillStyle=C.ink;g.font='600 12px Inter,"Noto Sans TC",sans-serif';g.textAlign='left';g.fillText(sub.t||'',pl+2,subT-8);
- KG={s,N,bw,pl};const k=khov??N-1,q=b[k],pc=k>0?b[k-1].c:q.o,ck=q.c-pc;
+ KG={s,N,bw,pl,SEG};const k=khov??N-1,q=b[k],pc=k>0?b[k-1].c:q.o,ck=q.c-pc;
  $('#kRo').innerHTML=`<span class="mu">${S.per==='m'?q.t.getFullYear()+'/'+(q.t.getMonth()+1):md(q.t)}</span>　開 ${fp(d.id,q.o)}　高 ${fp(d.id,q.h)}　低 ${fp(d.id,q.l)}　收 ${fp(d.id,q.c)}　<span class="${cls(ck)}">${arr(ck)}${fp(d.id,Math.abs(ck))} (${sgn(ck/pc*100)})</span><br><span style="color:#3fa9f5">MA5 ${fmt(I.ma[5][k])}</span>　<span style="color:#8fd19e">MA10 ${fmt(I.ma[10][k])}</span>　<span>MA20 ${fmt(I.ma[20][k])}</span>　<span style="color:#e6c84a">MA60 ${fmt(I.ma[60][k])}</span>`}
-$('#kCv').addEventListener('pointermove',e=>{if(!KG)return;const r=$('#kCv').getBoundingClientRect(),i=KG.s+Math.floor((e.clientX-r.left-KG.pl)/KG.bw);khov=i>=KG.s&&i<KG.N?i:null;drawK()});
-$('#kCv').addEventListener('pointerleave',()=>{khov=null;drawK()});
+const kIdx=e=>{const r=$('#kCv').getBoundingClientRect(),i=KG.s+Math.floor((e.clientX-r.left-KG.pl)/KG.bw);return Math.max(KG.s,Math.min(KG.N-1,i))};
+// 觸控：點一下選K棒（十字線會停住），左右拖曳移動；點在型態線/支撐壓力附近就選那條線
+$('#kCv').addEventListener('pointerdown',e=>{if(!KG)return;KPD={x:e.clientX,y:e.clientY,moved:false}});
+$('#kCv').addEventListener('pointermove',e=>{if(!KG)return;if(e.pointerType==='mouse'&&!KPD){khov=kIdx(e);drawK();return}if(!KPD)return;if(Math.abs(e.clientX-KPD.x)>8)KPD.moved=true;if(KPD.moved){khov=kIdx(e);drawK()}});
+$('#kCv').addEventListener('pointerup',e=>{if(!KG||!KPD)return;const pd=KPD;KPD=null;if(pd.moved)return;const r=$('#kCv').getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ let best=null,bd=22;for(const s of KG.SEG){const dx=s.x2-s.x1,dy=s.y2-s.y1,t=Math.max(0,Math.min(1,((px-s.x1)*dx+(py-s.y1)*dy)/(dx*dx+dy*dy||1))),dd=Math.hypot(px-(s.x1+t*dx),py-(s.y1+t*dy));if(dd<bd){bd=dd;best=s.k}}
+ if(best){KSEL=KSEL===best?null:best;renderKPats();drawK();return}const i=kIdx(e);khov=khov===i?null:i;drawK()});
+$('#kCv').addEventListener('pointercancel',()=>{KPD=null});
+$('#kCv').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){khov=null;drawK()}});
+$('#kPats').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;KSEL=KSEL===b.dataset.k?null:b.dataset.k;if(KSEL&&!S.ov.pat){S.ov.pat=1;document.querySelectorAll('#kOv button').forEach(x=>x.setAttribute('aria-pressed',!!S.ov[x.dataset.v]))}if(KSEL&&S.per!=='d'){S.per='d';renderK();return}renderKPats();drawK()});
+function renderKPats(){const d=DB[S.sel];if(!d)return;const an=d.an,q=d.bars.at(-1);const P=an.pats.map((p,i)=>['p'+i,p.nm+(p.st==='up'?' ↑':p.st==='dn'?' ↓':'')]),L=an.lv.map((l,i)=>['l'+i,(l.k==='R'?'壓力 ':'支撐 ')+fmt(l.p)]);
+ if(KSEL&&![...P,...L].some(x=>x[0]===KSEL))KSEL=null;
+ $('#kPats').innerHTML=P.length+L.length?[...P,...L].map(([k,t])=>`<button data-k="${k}" aria-pressed="${KSEL===k}">${esc(t)}</button>`).join(''):'<span class="hint">沒有偵測到型態或支撐壓力</span>';
+ if(!KSEL){$('#kInfo').innerHTML=P.length+L.length?'<p class="mu" style="font-size:13px;margin:4px 0 0">點標籤或圖上的線看說明；點K棒固定十字線，左右拖曳移動。</p>':'';return}
+ if(KSEL[0]==='p'){const p=an.pats[+KSEL.slice(1)],bi=BIAS[p.nm]??0;$('#kInfo').innerHTML=`<div class="kinfo"><div class="ph"><b>${p.nm}</b><span class="bias b${bi}">${bi>0?'偏多':bi<0?'偏空':'中性'}</span></div><dl><dt>${p.type==='tr'?'上緣':p.dir>0?'高點':'頸線'}</dt><dd>${fmt(p.U)}</dd><dt>${p.type==='tr'?'下緣':p.dir>0?'頸線':'低點'}</dt><dd>${fmt(p.D)}</dd><dt>狀態</dt><dd class="${p.st==='up'?'up':p.st==='dn'?'dn':''}">${stTxt(p)}</dd></dl><p class="tip">${tipFor(p)}</p></div>`}
+ else{const l=an.lv[+KSEL.slice(1)],g=(l.p/q.c-1)*100;$('#kInfo').innerHTML=`<div class="kinfo"><div class="ph"><b>${l.k==='R'?'壓力':'支撐'} ${fmt(l.p)}</b><span class="mu" style="font-size:14px">觸及 ${l.n} 次</span></div><p style="margin:4px 0 0;font-size:15px">距離現價 ${sgn(g)}。${l.k==='R'?`帶量收盤站上 ${fmt(l.p)} 才算突破。`:`收盤跌破 ${fmt(l.p)} 要留意轉弱。`}</p></div>`}}
 $('#kPer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.per=b.dataset.v;khov=null;renderK()});
 $('#kOv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ov[b.dataset.v]=S.ov[b.dataset.v]?0:1;renderK()});
 $('#kSub').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.sub=b.dataset.v;saveUI();renderK()});
