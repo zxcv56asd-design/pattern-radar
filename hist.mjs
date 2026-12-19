@@ -1,5 +1,5 @@
 // 型態雷達：長期日K（給 K 線圖縮小看好幾年用）
-// 每檔第一次加入時向 Yahoo Finance 抓最多 20 年日K，存在 hist/<代號>.json；之後每 30 天重抓一次。
+// 每檔第一次加入時向 Yahoo Finance 抓最近 5 年日K，存在 hist/<代號>.json；之後每 30 天重抓一次。
 // App 會把這些舊K棒接在 data.json 最近的K棒前面。
 import fs from 'node:fs';
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -14,7 +14,7 @@ fs.mkdirSync('hist', { recursive: true });
 
 async function yahoo(sym) {
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=20y&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5y&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
     if (!r.ok) return null; const j = await r.json(), x = j?.chart?.result?.[0]; if (!x?.timestamp) return null;
     const q = x.indicators.quote[0], off = (x.meta.gmtoffset || 0) * 1000, out = [];
     x.timestamp.forEach((t, i) => {
