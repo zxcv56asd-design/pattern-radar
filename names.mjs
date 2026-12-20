@@ -14,7 +14,9 @@ if ((tw || []).length < 500) { console.log('names: TWSE 清單抓不到，保留
 const ELEC = new Set(['半導體業', '電腦及週邊設備業', '光電業', '通信網路業', '電子零組件業', '電子通路業', '資訊服務業', '其他電子業']);
 const info = await get('https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo');
 const ind = new Map(); for (const r of info?.data || []) if (!ind.has(r.stock_id) || ELEC.has(r.industry_category)) ind.set(r.stock_id, r.industry_category);
-for (const x of out.values()) if (x[2] < 3) { const c = ind.get(x[0]); x.push(c ? (ELEC.has(c) ? 1 : 0) : null); }
+// 電信業者（中華電、台灣大、遠傳、亞太電）官方分類在通信網路業，但走勢像傳產，回測歸在非電子
+const TELCO = new Set(['2412', '3045', '4904', '3682']);
+for (const x of out.values()) if (x[2] < 3) { const c = ind.get(x[0]); x.push(TELCO.has(x[0]) ? 0 : c ? (ELEC.has(c) ? 1 : 0) : null); }
 // 只留股票、ETF、特別股；權證等衍生商品不列入
 const keep = c => /^\d{4}$/.test(c) || /^00\d{2,4}[A-Z]?$/.test(c) || /^\d{4}[A-Z]$/.test(c) || /^[\^A-Z]/.test(c);
 const arr = [...out.values()].filter(x => keep(x[0])).sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0]));
