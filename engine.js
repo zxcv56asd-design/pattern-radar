@@ -74,6 +74,6 @@ function stable(b,opt={}){const tp=opt.tp??4,sl=opt.sl??15,H=opt.H??40,useInst=o
  for(let i=40;i<N;i++){if(i<=busy||!sig(i))continue;const p=c[i],tg=p*(1+tp/100),st=p*(1-sl/100);let done=null;
   for(let k=i+1;k<N&&k<=i+H;k++){const q=b[k];if(q.l<=st){done={i1:k,r:(Math.min(q.o,st)/p-1)*100,why:'sl'};break}if(q.h>=tg){done={i1:k,r:(Math.max(q.o,tg)/p-1)*100,why:'tp'};break}if(k===i+H){done={i1:k,r:(q.c/p-1)*100,why:'time'};break}}
   if(done){T2.push({i0:i,...done,tg,st});busy=done.i1}else{T2.push({i0:i,i1:null,r:(c[N-1]/p-1)*100,tg,st,left:i+H-(N-1)});break}}
- T2.sig=sig;return T2}
+ T2.sig=sig;T2.pre=i=>i>=40&&al(i)&&!al(i-1)&&c[i]>L(i)&&dif[i]/c[i]>=.01&&(!opt.mkt||opt.mkt[i]===true)&&instOK(i+1);return T2}
 g.Engine={analyze,events,snap,market,rs,BIAS,DESC,stable};
 })(typeof window!=='undefined'?window:globalThis);

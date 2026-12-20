@@ -47,6 +47,24 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
         run: node inst_hist.mjs
+      - name: 還原全市場日K快取
+        if: ${{ inputs.only == '' || inputs.only == null }}
+        uses: actions/cache/restore@v4
+        with:
+          path: scan_cache.json
+          key: scan-${{ github.run_id }}
+          restore-keys: scan-
+      - name: 智能選股：全市場掃描（穩定短線）
+        if: ${{ inputs.only == '' || inputs.only == null }}
+        continue-on-error: true
+        run: node scan.mjs
+      - name: 保存全市場日K快取
+        if: ${{ always() && (inputs.only == '' || inputs.only == null) }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: scan_cache.json
+          key: scan-${{ github.run_id }}
       - name: 穩定短線策略：檢查訊號並推播
         continue-on-error: true
         run: node stable.mjs
@@ -70,7 +88,7 @@ jobs:
           git config user.name "pattern-radar-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json state.json watchlist.json margin.json
-          git add margin_cost.json chips.json chips_cache.json hist names.json stable_state.json 2>/dev/null || true
+          git add margin_cost.json chips.json chips_cache.json hist names.json stable_state.json scan.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "沒有變動"; exit 0; fi
           git commit -m "更新股價 $(TZ=Asia/Taipei date +%F)"
           for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 3; done

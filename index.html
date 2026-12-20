@@ -113,6 +113,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 </section>
 
 <section class="view" id="v-focus" hidden><div id="focus"></div></section>
+<section class="view" id="v-scan" hidden><div id="scan"></div></section>
 <section class="view" id="v-market" hidden><div id="market"></div></section>
 <style>
 .set{padding:0 16px}.set h2{font-size:18px;margin:18px 0 8px}.set .card{background:var(--pn);border-radius:14px;padding:14px}.set label{display:block;font-size:14px;color:var(--mu);margin:10px 0 4px}.set input{width:100%;min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--ln);background:var(--pn2)}
@@ -121,7 +122,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 <section class="view set" id="v-settings" hidden>
  <h2>同步與推播</h2><div class="card"><p class="mu" style="margin:0;font-size:14px">新增／刪除股票、自選清單與價位提醒會同步到每日排程。權杖只存在這支手機。</p><label for="ghRepo">GitHub 專案</label><input id="ghRepo" placeholder="帳號/pattern-radar" autocomplete="off" autocapitalize="off"><label for="ghTok">GitHub 權杖</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off">
   <div class="row2"><button class="btn pri" id="ghSave">儲存並測試</button><button class="btn" id="ghRun">立即抓最新資料</button><button class="btn" id="ghClear">清除設定</button></div><p class="mu" id="syncMsg" style="font-size:14px"></p></div>
- <h2>說明</h2><p class="mu" style="font-size:13px;margin:-4px 0 8px">版本 2026-12-21a（K線有「⚙ 設定」按鈕）</p><div class="card" style="font-size:14px"><p style="margin-top:0">盤後燈號、多空條件與型態都是型態雷達自己的規則，以收盤資料計算，只供參考，不構成投資建議。</p><p style="margin-bottom:0" class="mu">主力、分點、券商目標價、營收與 EPS 尚未提供。</p></div>
+ <h2>說明</h2><p class="mu" style="font-size:13px;margin:-4px 0 8px">版本 2026-12-21b（K線有「⚙ 設定」按鈕）</p><div class="card" style="font-size:14px"><p style="margin-top:0">盤後燈號、多空條件與型態都是型態雷達自己的規則，以收盤資料計算，只供參考，不構成投資建議。</p><p style="margin-bottom:0" class="mu">主力、分點、券商目標價、營收與 EPS 尚未提供。</p></div>
 </section>
 
 <style>
@@ -131,7 +132,10 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 .ixt .sc button{flex:none;border:0;background:none;color:var(--mu);font-size:16px;padding:10px 0;cursor:pointer}.ixt .sc button[aria-pressed=true]{color:var(--ink);font-weight:600}
 .ixb{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px;padding:0 10px 8px;height:150px}.ixb .cvw{height:150px}
 .ixs{font-size:14px;line-height:1.55}.ixs .p{font-size:26px;font-weight:700}.ixs div{display:flex;justify-content:space-between}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr)}
+.scrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 14px;border-bottom:1px solid var(--ln);cursor:pointer}.scrow:active{background:var(--pn2)}.scrow .nm b{font-size:17px}.scrow .rt{text-align:right;font-size:14px;line-height:1.4}.scrow .sub{grid-column:1/-1;font-size:13px;color:var(--mu)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--ln);background:var(--pn);font-size:14px;cursor:pointer}.chip[aria-pressed=true]{border-color:var(--am);color:var(--am);font-weight:600}
+.sch{font-size:17px;margin:18px 14px 4px;display:flex;justify-content:space-between;align-items:baseline}.sch span{font-size:13px;color:var(--mu);font-weight:400}
 .tabs button{min-height:58px;border:0;background:none;color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;cursor:pointer}
 .tabs button[aria-current=page]{color:var(--ink);background:var(--pn2)}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.sheet>div{background:var(--pn);width:100%;max-width:760px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
@@ -144,6 +148,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
  <nav class="tabs" id="tabs">
   <button data-v="watch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>自選股</button>
   <button data-v="focus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>焦點股</button>
+  <button data-v="scan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M10.5 7.5v6M7.5 10.5h6"/></svg>智能選股</button>
   <button data-v="market"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20L20 4M20 4h-7M20 4v7"/></svg>大盤</button>
   <button data-v="settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>設定</button></nav>
 </div></div>
@@ -656,6 +661,29 @@ function renderFocus(){const all=Object.values(DB).filter(d=>d.id!=='TAIEX'&&d.b
  $('#focus').innerHTML=`<header class="top"><h1>焦點股</h1></header><p class="msg">只從你的自選股裡挑。${MKT?.regime==='bear'?'大盤目前空頭，做多訊號暫停推播。':''}</p>`+sec('今天的做多訊號','型態向上突破且成交量確認',brk)+sec('多方條件最多','依「多空」分頁的符合項目排序',bulls)+sec('法人連買','三大法人合計連續 3 天以上買超',inst)+sec('接近壓力','距離上方壓力不到 3%',near)}
 $('#focus').addEventListener('click',e=>{const r=e.target.closest('.row');if(r)openStock(r.dataset.id)});
 
+/* ---------- 智能選股（全市場「穩定短線」掃描） ---------- */
+let SCAN=null,SCL=0;const SCF={el:1,liq:1};try{Object.assign(SCF,JSON.parse(localStorage.getItem('pr-scf')||'{}'))}catch(e){}
+async function renderScan(force){const box=$('#scan');if(!SCAN||force){if(!SCL||force){SCL=1;box.innerHTML='<header class="top"><h1>智能選股</h1></header><p class="msg">載入中…</p>';SCAN=await getFile('scan.json');await namesList()}}
+ if(!SCAN){box.innerHTML='<header class="top"><h1>智能選股</h1></header><div class="empty">還沒有掃描結果。每天收盤更新時會掃描全部上市櫃股票（第一次要多跑約 20 分鐘補資料）。</div>';return}
+ const ok=x=>(!SCF.el||x.el!==0)&&(!SCF.liq||x.v20>=1000),Lm=(SCAN.list||[]).filter(ok),today=Lm.filter(x=>x.days===0),recent=Lm.filter(x=>x.days>0),pre=(SCAN.pre||[]).filter(ok),nm=(SCAN.noMkt||[]).filter(ok);
+ const st=x=>x.st2==='open'?`<span class="up">持有中 ${sgn(x.r)}</span><br><span class="mu">停利 ${fmt(x.tg)}・停損 ${fmt(x.st)}</span>`:`<span class="${x.r>=0?'up':'dn'}">${({tp:'已停利',sl:'已停損',time:'已到期'})[x.st2]} ${sgn(x.r)}</span><br><span class="mu">${x.d1.slice(5).replace('-','/')} 出場</span>`;
+ const item=(x,mode)=>`<div class="scrow" data-sc="${esc(x.id)}" role="button" tabindex="0"><div class="nm"><b>${esc(x.nm)}</b> <span>${esc(x.id)}${x.mk===2?'・上櫃':''}${x.el===0?'・非電子':''}</span></div><div class="rt">${mode==='pre'?`<span class="${cls(x.chg)}">${fmt(x.c)}（${sgn(x.chg)}）</span>`:mode==='today'?`<b class="up">買進 ${fmt(x.p0)}</b><br><span class="mu">停利 ${fmt(x.tg)}・停損 ${fmt(x.st)}</span>`:st(x)}</div><div class="sub">${mode==='pre'?`日均量 ${x.v20.toLocaleString()} 張・明天收盤若比今天高且守住唇線就成立`:mode==='today'?`日均量 ${x.v20.toLocaleString()} 張・最多抱 40 個交易日`:`${x.d.slice(5).replace('-','/')} 訊號，買 ${fmt(x.p0)}・日均量 ${x.v20.toLocaleString()} 張`}</div></div>`;
+ const sec=(t,sub,arr,mode,empty)=>`<div class="sch">${t}<span>${sub}</span></div>${arr.length?arr.map(x=>item(x,mode)).join(''):`<div class="empty" style="padding:14px">${empty}</div>`}`;
+ box.innerHTML=`<header class="top"><h1>智能選股</h1><button class="ib" id="scRef" aria-label="重新整理"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button></header>
+ <p class="msg" style="display:block">穩定短線策略・${SCAN.date.slice(5).replace('-','/')} 收盤・掃描上市櫃 ${SCAN.n.toLocaleString()} 檔</p>
+ ${SCAN.mkt?'':`<div class="note" style="margin:8px 14px"><h3 class="dn">大盤在季線下，策略暫停</h3><p>回測顯示大盤在季線下時進場效果差，所以今天沒有正式訊號。下方「不看大盤條件」只供參考。</p></div>`}
+ <div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 14px"><button class="chip" data-f="el" aria-pressed="${!!SCF.el}">只看電子股</button><button class="chip" data-f="liq" aria-pressed="${!!SCF.liq}">日均量 ≥ 1,000 張</button></div>
+ ${sec('今天的買進訊號',`${today.length} 檔`,today,'today',SCAN.mkt?'今天沒有符合的股票。':'大盤在季線下，沒有正式訊號。')}
+ ${sec('近 10 日訊號',`${recent.length} 檔`,recent,'recent','近 10 日沒有。')}
+ ${sec('明天可能出現',`${pre.length} 檔`,pre,'pre',SCAN.mkt?'目前沒有。':'大盤在季線下，暫不列出。')}
+ ${nm.length?sec('參考：不看大盤條件',`${nm.length} 檔`,nm,'recent','—'):''}
+ <p class="mu" style="font-size:13px;padding:10px 14px 20px">買進條件：鱷魚張口第 2 天、兩天收在唇線上、收盤比前一天高、DIF ≥ 股價 1%、大盤站上季線、前 5 日外資或投信買超。停利 +4%、停損 −15%、最多 40 個交易日。回測在電子股勝率約 85%，非電子股差；日均量太小的股票回測沒有涵蓋。</p>`;
+ box.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{SCF[b.dataset.f]=SCF[b.dataset.f]?0:1;try{localStorage.setItem('pr-scf',JSON.stringify(SCF))}catch(_){}renderScan()});
+ $('#scRef').onclick=()=>renderScan(true)}
+$('#scan').addEventListener('click',e=>{const r=e.target.closest('[data-sc]');if(!r)return;const id=r.dataset.sc,all=[...(SCAN.list||[]),...(SCAN.pre||[]),...(SCAN.noMkt||[])],x=all.find(y=>y.id===id),inL=LISTS[S.li]?.ids.includes(id);
+ sheet(`<h3>${esc(x.nm)} ${esc(id)}<button class="ib" data-close aria-label="關閉">✕</button></h3><p style="margin:0 0 8px">收盤 ${fmt(x.c)}（${sgn(x.chg)}）・日均量 ${x.v20.toLocaleString()} 張${x.el===0?'・<b style="color:var(--up)">非電子股</b>':''}</p>${x.p0?`<p style="margin:0 0 8px">${x.d.slice(5).replace('-','/')} 訊號買進 ${fmt(x.p0)}，停利 ${fmt(x.tg)}、停損 ${fmt(x.st)}${x.st2==='open'?`，目前 ${sgn(x.r)}，最多再抱 ${x.left} 個交易日`:`，${({tp:'已停利',sl:'已停損',time:'已到期'})[x.st2]} ${sgn(x.r)}`}</p>`:''}
+ <div class="af"><button class="btn pri" id="scAdd" ${inL?'disabled':''}>${inL?'已在「'+esc(LISTS[S.li].name)+'」':'加入「'+esc(LISTS[S.li]?.name||'自選')+'」'}</button>${DB[id]?'<button class="btn" id="scK">看 K 線</button>':''}</div><p class="mu" style="font-size:13px">加入自選後會自動抓這檔的資料，約 30 秒後就能在 K 線圖看到買賣點。</p>`,false);
+ const a=$('#scAdd');if(a&&!inL)a.onclick=()=>{NAMES[id]=x.nm;addStock(id)};const k=$('#scK');if(k)k.onclick=()=>{closeSheet();openStock(id)}});
 /* ---------- 大盤 ---------- */
 function mgHTML(){const s=MG?.series||[];if(!s.length)return'<p class="mu">尚無資料。</p>';const th=MG.threshold||130,last=s.at(-1),V=x=>x.ck??x.ratio,lv=V(last),lo=lv<th,v=s.slice(-60).map(V);
  const mn=Math.min(th-5,...v),mx=Math.max(th+5,...v),W=300,Hh=60,X=i=>(i/Math.max(1,v.length-1)*W).toFixed(1),Yy=r=>((mx-r)/(mx-mn)*Hh).toFixed(1);
@@ -670,11 +698,11 @@ function renderMarket(){const T=DB.TAIEX,c=T?cur(T):null,mk=CH?.mk||[],dates=CH?
  const pm=MB?new Map(MB.map(q=>[ymd(q.t),q.c])):new Map();if(mk.length)requestAnimationFrame(()=>barsChart($('#mkCv'),dates,mk.map(m=>m?+(m[0]+m[1]+m[2]).toFixed(1):null),dates.map(x=>pm.get(x)??null)))}
 
 /* ---------- 路由 ---------- */
-function route(){let v=(location.hash||'#watch').slice(1);if(v==='stock'&&!DB[S.sel])v='watch';if(!['watch','stock','focus','market','settings'].includes(v))v='watch';
- for(const x of['watch','stock','focus','market','settings'])$('#v-'+x).hidden=x!==v;$('#topW').hidden=v!=='watch';$('#pill').hidden=v!=='watch';$('#ix').hidden=v==='stock';
- document.documentElement.style.setProperty('--bot',v==='stock'?'60px':S.fold?'100px':'250px');
+function route(){let v=(location.hash||'#watch').slice(1);if(v==='stock'&&!DB[S.sel])v='watch';if(!['watch','stock','focus','scan','market','settings'].includes(v))v='watch';
+ for(const x of['watch','stock','focus','scan','market','settings'])$('#v-'+x).hidden=x!==v;$('#topW').hidden=v!=='watch';$('#pill').hidden=v!=='watch';$('#ix').hidden=v==='stock'||v==='scan';
+ document.documentElement.style.setProperty('--bot',v==='stock'||v==='scan'?'60px':S.fold?'100px':'250px');
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v||(v==='stock'&&b.dataset.v==='watch')?'page':'false'));
- if(v==='watch')renderWatch();if(v==='stock'){renderStock();scrollTo(0,0)}if(v==='focus')renderFocus();if(v==='market')renderMarket();if(v!=='stock')renderIx()}
+ if(v==='watch')renderWatch();if(v==='stock'){renderStock();scrollTo(0,0)}if(v==='focus')renderFocus();if(v==='market')renderMarket();if(v==='scan')renderScan();if(v!=='stock'&&v!=='scan')renderIx()}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)location.hash=b.dataset.v});
 addEventListener('hashchange',route);
 function renderAll(){route()}
