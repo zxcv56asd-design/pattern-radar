@@ -62,11 +62,12 @@ const MA = (c, n) => { let s = 0; return c.map((v, i) => { s += v; if (i >= n) s
 const twAll = twBars.map(q => q.c), twm = MA(twAll, 60), TB = new Map(twBars.map((q, i) => [q.t, twm[i] ? q.c > twm[i] : null]));
 const mktNow = TB.get(have.at(-1));
 const codes = new Set(); for (const d of have) for (const k of Object.keys(C.days[d].q)) codes.add(k);
-const out = [], outNoMkt = [], pre = [];
+const out = [], outNoMkt = [], pre = [];let scanned = 0;
 for (const id of codes) {
   if (!/^[1-9]\d{3}$/.test(id)) continue;                    // 只看一般股票（排除 ETF、權證、特別股）
   const b = []; for (const d of have) { const q = C.days[d].q[id]; if (q && q[3] > 0) b.push({ t: d, o: q[0], h: q[1], l: q[2], c: q[3], v: q[4] }); }
   if (b.length < 90 || b.at(-1).t !== have.at(-1)) continue;
+  scanned++;
   const N = b.length, inst = b.map(q => { const x = CC.days?.[q.t]?.T?.[id]; return x ? [x[0], x[1]] : null; });
   const v20 = b.slice(-20).reduce((s, q) => s + q.v, 0) / 20, info = NI.get(id);
   const base = { id, nm: info?.[1] || id, mk: info?.[2] || null, el: info?.[3] ?? null, c: b[N - 1].c, chg: (b[N - 1].c / b[N - 2].c - 1) * 100, v20: Math.round(v20) };
@@ -78,5 +79,5 @@ for (const id of codes) {
 }
 const sortFn = (a, b) => a.days - b.days || (b.el ?? 0) - (a.el ?? 0) || b.v20 - a.v20;
 out.sort(sortFn); outNoMkt.sort(sortFn); pre.sort((a, b) => (b.el ?? 0) - (a.el ?? 0) || b.v20 - a.v20);
-fs.writeFileSync('scan.json', JSON.stringify({ date: have.at(-1), mkt: mktNow, n: codes.size, list: out, noMkt: mktNow ? [] : outNoMkt.slice(0, 80), pre: pre.slice(0, 60) }));
-console.log(`scan: ${have.at(-1)} 大盤${mktNow ? '季線上' : '季線下'}，掃描 ${codes.size} 檔，近 10 日訊號 ${out.length} 檔（不看大盤 ${outNoMkt.length}），準備中 ${pre.length}`);
+fs.writeFileSync('scan.json', JSON.stringify({ date: have.at(-1), mkt: mktNow, n: scanned, list: out, noMkt: mktNow ? [] : outNoMkt.slice(0, 80), pre: pre.slice(0, 60) }));
+console.log(`scan: ${have.at(-1)} 大盤${mktNow ? '季線上' : '季線下'}，掃描 ${scanned} 檔，近 10 日訊號 ${out.length} 檔（不看大盤 ${outNoMkt.length}），準備中 ${pre.length}`);
