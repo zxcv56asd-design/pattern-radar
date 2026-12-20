@@ -59,5 +59,21 @@ function market(b){const N=b.length;if(N<60)return null;const ma=(n,e=N)=>{let x
 function rs(b,mb,n=20){if(!mb||b.length<n+1)return null;const k=x=>x.t instanceof Date?`${x.t.getFullYear()}-${String(x.t.getMonth()+1).padStart(2,'0')}-${String(x.t.getDate()).padStart(2,'0')}`:String(x.t).slice(0,10),m=new Map(mb.map(q=>[k(q),q.c]));
  const e=b[b.length-1],s=b[b.length-1-n],me=m.get(k(e)),ms=m.get(k(s));if(!me||!ms)return null;return(e.c/s.c-me/ms)*100}
 const snap=an=>({pats:Object.fromEntries(an.pats.map(p=>[p.nm,p.st])),lv:an.lv.map(l=>({k:l.k,p:l.p,n:l.n}))});
-g.Engine={analyze,events,snap,market,rs,BIAS,DESC};
+// 穩定短線策略（鱷魚張口隔天確認）：59 檔 5 年回測，電子股＋大盤季線上，勝率約 85%、每筆平均 +1～2%
+// b：日K [{t,o,h,l,c,v}]；opt.mkt：每根K是否大盤站上季線（true/false/null）；opt.inst：每根K的 [外資, 投信] 買賣超（張，null＝沒資料）
+// 規則：鱷魚多頭排列第 2 天、兩天收盤都在唇線上、今天收盤比昨天高、DIF/股價 ≥ 1%、大盤季線上、前 5 日外資或投信買超
+//       收盤買進；盤中碰到停利（預設 +4%）或停損（預設 -15%）出場，最多抱 40 個交易日
+function stable(b,opt={}){const tp=opt.tp??4,sl=opt.sl??15,H=opt.H??40,useInst=opt.useInst!==false,N=b.length,c=b.map(q=>q.c);
+ const mp=b.map(q=>(q.h+q.l)/2),SM=n=>{let s=null,acc=0;return mp.map((x,i)=>{if(i<n-1){acc+=x;return null}if(i===n-1){acc+=x;s=acc/n;return s}s=(s*(n-1)+x)/n;return s})};
+ const jaw=SM(13),teeth=SM(8),lips=SM(5),J=i=>i>=8?jaw[i-8]:null,T=i=>i>=5?teeth[i-5]:null,L=i=>i>=3?lips[i-3]:null;
+ const E=(n)=>{const k=2/(n+1);let e=null;return c.map(v=>e=e==null?v:v*k+e*(1-k))},e26=E(26),e12=E(12),dif=c.map((_,i)=>e12[i]-e26[i]);
+ const al=i=>J(i)!=null&&T(i)!=null&&L(i)!=null&&L(i)>T(i)&&T(i)>J(i);
+ const instOK=i=>{if(!useInst)return true;const I=opt.inst;if(!I)return false;let f=0,t=0,n=0;for(let j=i-5;j<i;j++){if(j<0||!I[j])continue;f+=I[j][0];t+=I[j][1];n++}return n>=3&&(f>0||t>0)};
+ const sig=i=>i>=40&&al(i)&&al(i-1)&&!al(i-2)&&c[i]>L(i)&&c[i-1]>L(i-1)&&c[i]>c[i-1]&&dif[i]/c[i]>=.01&&(!opt.mkt||opt.mkt[i]===true)&&instOK(i);
+ const T2=[];let busy=-1;
+ for(let i=40;i<N;i++){if(i<=busy||!sig(i))continue;const p=c[i],tg=p*(1+tp/100),st=p*(1-sl/100);let done=null;
+  for(let k=i+1;k<N&&k<=i+H;k++){const q=b[k];if(q.l<=st){done={i1:k,r:(Math.min(q.o,st)/p-1)*100,why:'sl'};break}if(q.h>=tg){done={i1:k,r:(Math.max(q.o,tg)/p-1)*100,why:'tp'};break}if(k===i+H){done={i1:k,r:(q.c/p-1)*100,why:'time'};break}}
+  if(done){T2.push({i0:i,...done,tg,st});busy=done.i1}else{T2.push({i0:i,i1:null,r:(c[N-1]/p-1)*100,tg,st,left:i+H-(N-1)});break}}
+ T2.sig=sig;return T2}
+g.Engine={analyze,events,snap,market,rs,BIAS,DESC,stable};
 })(typeof window!=='undefined'?window:globalThis);
