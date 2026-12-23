@@ -122,7 +122,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 <section class="view set" id="v-settings" hidden>
  <h2>同步與推播</h2><div class="card"><p class="mu" style="margin:0;font-size:14px">新增／刪除股票、自選清單與價位提醒會同步到每日排程。權杖只存在這支手機。</p><label for="ghRepo">GitHub 專案</label><input id="ghRepo" placeholder="帳號/pattern-radar" autocomplete="off" autocapitalize="off"><label for="ghTok">GitHub 權杖</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off">
   <div class="row2"><button class="btn pri" id="ghSave">儲存並測試</button><button class="btn" id="ghRun">立即抓最新資料</button><button class="btn" id="ghClear">清除設定</button></div><p class="mu" id="syncMsg" style="font-size:14px"></p></div>
- <h2>說明</h2><p class="mu" style="font-size:13px;margin:-4px 0 8px">版本 2026-12-21b（K線有「⚙ 設定」按鈕）</p><div class="card" style="font-size:14px"><p style="margin-top:0">盤後燈號、多空條件與型態都是型態雷達自己的規則，以收盤資料計算，只供參考，不構成投資建議。</p><p style="margin-bottom:0" class="mu">主力、分點、券商目標價、營收與 EPS 尚未提供。</p></div>
+ <h2>說明</h2><p class="mu" style="font-size:13px;margin:-4px 0 8px">版本 2026-12-23a（K線有「⚙ 設定」按鈕）</p><div class="card" style="font-size:14px"><p style="margin-top:0">盤後燈號、多空條件與型態都是型態雷達自己的規則，以收盤資料計算，只供參考，不構成投資建議。</p><p style="margin-bottom:0" class="mu">主力、分點、券商目標價、營收與 EPS 尚未提供。</p></div>
 </section>
 
 <style>
@@ -337,6 +337,7 @@ function renderIx(){$('#ix').classList.toggle('fold',S.fold);$('#ixb').hidden=S.
  if(id==='TAIEX'&&DB.TAIEX&&DB.TAIEX.bars.length>61){const B=DB.TAIEX.bars.slice(-61),pts=B.slice(1).map((q,i)=>[i,q.c]);drawIntra($('#ixCv'),pts,B[0].c,{span:59,pl:46,xl:true,labels:[md(B[1].t),md(B[30].t),md(B[60].t)],lx:[5,29,54],empty:''});return}
  drawIntra($('#ixCv'),null,null,{empty:'只有收盤資料'})}
 $('#ixTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ix=b.dataset.i;saveUI();renderIx();pollLive()});
+$('#ixb').addEventListener('click',()=>{if(S.ix==='TAIEX')openTAIEXK()});
 $('#ixFold').addEventListener('click',()=>{S.fold=!S.fold;saveUI();renderIx()});
 
 /* ---------- 技術指標 ---------- */
@@ -423,7 +424,7 @@ function openStock(id){S.sel=id;location.hash='stock'}
 function stepStock(dir){const ids=idsNow();if(!ids.length)return;let i=ids.indexOf(S.sel);i=(i+dir+ids.length)%ids.length;S.sel=ids[i];renderStock()}
 $('#prevS').addEventListener('click',()=>stepStock(-1));$('#nextS').addEventListener('click',()=>stepStock(1));
 $('#backBtn').addEventListener('click',()=>history.length>1?history.back():location.hash='watch');
-function renderHead(){const d=DB[S.sel];if(!d)return;const c=cur(d),k=cls(c?.chg);$('#sName').textContent=d.name;$('#sId').textContent=d.id==='TAIEX'?'':d.id;
+function renderHead(){const d=DB[S.sel];if(!d)return;$('#prevS').hidden=$('#nextS').hidden=d.id==='TAIEX';const c=cur(d),k=cls(c?.chg);$('#sName').textContent=d.name;$('#sId').textContent=d.id==='TAIEX'?'':d.id;
  $('#sCandle').innerHTML=candle(c,16,56);$('#sPx').textContent=c?fp(d.id,c.p):'—';$('#sPx').className='big '+k;
  $('#sChg').innerHTML=c&&c.chg!=null?`<span class="${k}">${arr(c.chg)}${fc(d.id,c.p,Math.abs(c.chg))}<br>(${sgn(c.pct)})</span>`:'';
  const pv=d.bars.length>1?d.bars.at(c?.live?-1:-2)?.v:null,vr=c?.v&&pv?(c.v/pv-1)*100:null;
@@ -523,7 +524,7 @@ function drawK(){const d=DB[S.sel],cv=$('#kCv');if(!d)return;const c=cvs(cv);if(
  if(khov!=null&&khov>=s&&khov<E){const x=Math.round(X(khov))+.5,y=Math.round(Y(b[khov].c))+.5;g.strokeStyle=C.ink;g.globalAlpha=.6;g.setLineDash([4,3]);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.setLineDash([]);g.globalAlpha=1;g.fillStyle=C.am;g.fillRect(W-pr+1,y-9,pr-1,18);g.fillStyle='#000';g.font='600 11px Inter,sans-serif';g.textAlign='left';g.fillText(fp(d.id,b[khov].c),W-pr+4,y+4);g.font='11px Inter,"Noto Sans TC",sans-serif'}
  // 副圖
  const ch=chipsOf(d.id),RR=H-mainB-22,PH=RR/2,kx=khov??E-1;
- S.subs.forEach((h0,pi)=>{const y0=mainB+22+pi*PH,subT=y0+34,subB=y0+PH-6;let sub=[],ax=[];
+ (d.id==='TAIEX'?S.subs.map((x,j)=>x==='vol'?(S.subs[1-j]==='macd'?'kd':'macd'):x):S.subs).forEach((h0,pi)=>{const y0=mainB+22+pi*PH,subT=y0+34,subB=y0+PH-6;let sub=[],ax=[];
  const sel=document.querySelectorAll('#p-k .ksel')[pi];if(sel){sel.style.top=y0+'px';sel.value=h0}
  g.strokeStyle=C.ln;g.lineWidth=1;g.beginPath();g.moveTo(pl,y0+.5);g.lineTo(W,y0+.5);g.stroke();
  const sl=(a,cc,lo2,hi2)=>{g.strokeStyle=cc;g.lineWidth=1.3;g.beginPath();let st=0;for(let i=s;i<E;i++){if(a[i]==null)continue;const y=subT+(hi2-a[i])/(hi2-lo2)*(subB-subT);st?g.lineTo(X(i),y):g.moveTo(X(i),y);st=1}g.stroke()};
@@ -689,10 +690,17 @@ function mgHTML(){const s=MG?.series||[];if(!s.length)return'<p class="mu">尚�
  const mn=Math.min(th-5,...v),mx=Math.max(th+5,...v),W=300,Hh=60,X=i=>(i/Math.max(1,v.length-1)*W).toFixed(1),Yy=r=>((mx-r)/(mx-mn)*Hh).toFixed(1);
  return`<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="${lo?'up':''}" style="font-size:30px;font-weight:700">${lv.toFixed(1)}%</span><span class="mu">${last.d.slice(5).replace('-','/')}・${lo?`低於 ${th}%，進場條件成立`:`距 ${th}% 還差 ${(lv-th).toFixed(1)} 點`}</span></div>
  <svg viewBox="0 0 ${W} ${Hh}" width="100%" height="${Hh}" preserveAspectRatio="none" aria-label="近 60 日融資維持率"><line x1="0" x2="${W}" y1="${Yy(th)}" y2="${Yy(th)}" stroke="var(--up)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline points="${v.map((r,i)=>X(i)+','+Yy(r)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><p class="mu" style="font-size:12px;margin:4px 0 0">${esc(MG.method||'')}</p>`}
+// 大盤趨勢線：最近 40 天的型態與支撐壓力，點按鈕打開加權指數 K 線（趨勢線模式）
+function tlCard(){const T=DB.TAIEX;if(!T||T.bars.length<30)return'';const an=T.an,q=T.bars.at(-1).c,gp=p=>sgn((p/q-1)*100);
+ const pats=an.pats.map(p=>{const bi=BIAS[p.nm]??0;return`<div class="pc"><div class="ph"><b>${p.nm}</b><span class="bias b${bi}">${bi>0?'偏多':bi<0?'偏空':'中性'}</span></div><dl><dt>${p.type==='tr'?'上緣':p.dir>0?'高點':'頸線'}</dt><dd>${fmt(p.U)}（${gp(p.U)}）</dd><dt>${p.type==='tr'?'下緣':p.dir>0?'頸線':'低點'}</dt><dd>${fmt(p.D)}（${gp(p.D)}）</dd><dt>狀態</dt><dd class="${p.st==='up'?'up':p.st==='dn'?'dn':''}">${stTxt(p)}</dd></dl><p class="tip">${tipFor(p)}</p></div>`}).join('');
+ const lv=[...an.lv].sort((a,b)=>b.p-a.p).map(l=>`<div class="lvr"><span>${l.k==='R'?'壓力':'支撐'}　<b>${fmt(l.p)}</b></span><span class="mu">觸及 ${l.n} 次 · ${gp(l.p)}</span></div>`).join('');
+ return`<h2 style="font-size:18px;margin:14px 0 4px">大盤趨勢線</h2><div class="note">${an.conflict?'<p class="mu">同時出現向上與向下的突破訊號，方向不明。</p>':''}${pats||'<p class="mu" style="margin:0">最近 40 天沒有明顯型態。</p>'}${lv?`<h3 style="font-size:15px;margin:10px 0 2px">支撐與壓力</h3>${lv}`:''}<button class="btn pri" id="mkK" style="width:100%;margin-top:12px">看加權指數 K 線與趨勢線 ›</button></div>`}
+function openTAIEXK(){S.tab='k';S.per='d';S.ov.pat=1;S.ov.sar=0;S.ov.gator=0;S.ov.st=0;KSEL=null;openStock('TAIEX')}
+$('#market').addEventListener('click',e=>{if(e.target.closest('#mkK'))openTAIEXK()});
 function renderMarket(){const T=DB.TAIEX,c=T?cur(T):null,mk=CH?.mk||[],dates=CH?.dates||[];
  $('#market').innerHTML=`<header class="top"><h1>大盤</h1></header><div class="pane"><div class="note"><div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap"><span class="${cls(c?.chg)}" style="font-size:34px;font-weight:700">${c?c.p.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):'—'}</span><span class="${cls(c?.chg)}" style="font-size:17px">${c&&c.chg!=null?`${arr(c.chg)}${Math.abs(c.chg).toFixed(2)}（${sgn(c.pct)}）`:''}</span></div>
  ${MKT?`<p><b class="${MKT.regime==='bull'?'up':MKT.regime==='bear'?'dn':'mu'}">大盤${MKT.label}</b>　<span class="mu">月線 ${fmt(MKT.m20)}・季線 ${fmt(MKT.m60)}・${MKT.why}。${MKT.regime==='bear'?'個股做多訊號暫停推播。':''}</span></p>`:''}</div>
- <h2 style="font-size:18px;margin:14px 0 8px">大盤融資維持率</h2><div class="note">${mgHTML()}</div>
+ ${tlCard()}<h2 style="font-size:18px;margin:14px 0 8px">大盤融資維持率</h2><div class="note">${mgHTML()}</div>
  <h2 style="font-size:18px;margin:14px 0 4px">三大法人買賣超（上市，億元）</h2>${mk.length?`<div class="cvw" style="height:200px"><canvas id="mkCv" aria-label="大盤法人"></canvas></div><table><thead><tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>合計</th></tr></thead><tbody>${dates.map((x,i)=>i).reverse().slice(0,15).filter(i=>mk[i]).map(i=>{const m=mk[i],t=m[0]+m[1]+m[2];return`<tr><td>${dates[i].slice(5).replace('-','/')}</td>${[m[0],m[1],m[2],t].map(x=>`<td class="${cls(x)}">${(x>0?'+':'')+x.toFixed(1)}</td>`).join('')}</tr>`}).join('')}</tbody></table>`:'<p class="mu">尚無資料。</p>'}
  ${FUT?`<h2 style="font-size:18px;margin:14px 0 4px">台指期 ${esc(FUT.month.slice(0,4))}/${esc(FUT.month.slice(4))}（收盤）</h2><table><thead><tr><th>時段</th><th>開</th><th>高</th><th>低</th><th>收</th><th>漲跌</th></tr></thead><tbody>${[['日盤',FUT.day],['夜盤',FUT.night]].filter(x=>x[1]).map(([k,x])=>`<tr><td>${k}</td><td>${x.o}</td><td>${x.h}</td><td>${x.l}</td><td class="${cls(x.chg)}">${x.c}</td><td class="${cls(x.chg)}">${x.chg>0?'+':''}${x.chg}</td></tr>`).join('')}</tbody></table>`:''}</div>`;
  const pm=MB?new Map(MB.map(q=>[ymd(q.t),q.c])):new Map();if(mk.length)requestAnimationFrame(()=>barsChart($('#mkCv'),dates,mk.map(m=>m?+(m[0]+m[1]+m[2]).toFixed(1):null),dates.map(x=>pm.get(x)??null)))}
