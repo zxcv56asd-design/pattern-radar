@@ -55,6 +55,7 @@ h1,h2,h3{margin:0;line-height:1.15}.up{color:var(--up)}.dn{color:var(--dn)}.mu{c
  <span class="mu nw" id="upd" style="font-size:13px"></span>
  <button class="ib" id="refBtn" aria-label="重新整理"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button></header>
 <p class="msg" id="msg" role="status"></p>
+<div id="aiBox"></div>
 
 <section class="view" id="v-watch">
  <div class="lists"><div class="sc" id="lists"></div><button class="ib" id="listMenu" aria-label="清單選單"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button></div>
@@ -122,7 +123,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0;font-si
 <section class="view set" id="v-settings" hidden>
  <h2>同步與推播</h2><div class="card"><p class="mu" style="margin:0;font-size:14px">新增／刪除股票、自選清單與價位提醒會同步到每日排程。權杖只存在這支手機。</p><label for="ghRepo">GitHub 專案</label><input id="ghRepo" placeholder="帳號/pattern-radar" autocomplete="off" autocapitalize="off"><label for="ghTok">GitHub 權杖</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off">
   <div class="row2"><button class="btn pri" id="ghSave">儲存並測試</button><button class="btn" id="ghRun">立即抓最新資料</button><button class="btn" id="ghClear">清除設定</button></div><p class="mu" id="syncMsg" style="font-size:14px"></p></div>
- <h2>說明</h2><p class="mu" style="font-size:13px;margin:-4px 0 8px">版本 2026-12-23a（K線有「⚙ 設定」按鈕）</p><div class="card" style="font-size:14px"><p style="margin-top:0">盤後燈號、多空條件與型態都是型態雷達自己的規則，以收盤資料計算，只供參考，不構成投資建議。</p><p style="margin-bottom:0" class="mu">主力、分點、券商目標價、營收與 EPS 尚未提供。</p></div>
+ <h2>說明</h2><p class="mu" style="font-size:13px;margin:-4px 0 8px">版本 2026-12-31a（K線有「⚙ 設定」按鈕）</p><div class="card" style="font-size:14px"><p style="margin-top:0">盤後燈號、多空條件與型態都是型態雷達自己的規則，以收盤資料計算，只供參考，不構成投資建議。</p><p style="margin-bottom:0" class="mu">主力、分點、券商目標價、營收與 EPS 尚未提供。</p></div>
 </section>
 
 <style>
@@ -429,7 +430,7 @@ function renderHead(){const d=DB[S.sel];if(!d)return;$('#prevS').hidden=$('#next
  $('#sChg').innerHTML=c&&c.chg!=null?`<span class="${k}">${arr(c.chg)}${fc(d.id,c.p,Math.abs(c.chg))}<br>(${sgn(c.pct)})</span>`:'';
  const pv=d.bars.length>1?d.bars.at(c?.live?-1:-2)?.v:null,vr=c?.v&&pv?(c.v/pv-1)*100:null;
  $('#sSide').innerHTML=c?.v?`總量 <b>${Math.round(c.v).toLocaleString()}</b>${vr!=null?` <span class="${vr>=0?'up':'dn'}">量${vr>=0?'增':'減'} ${Math.abs(vr).toFixed(0)}%</span>`:''}<br><span class="mu">${c.live?'即時':'收盤'}${isUS(d.id)?'・千股':''}</span>`:''}
-function tagsOf(d){const T=[],an=d.an,ch=chipsOf(d.id);if(d.id==='TAIEX')T.push(['大盤'+(MKT?.label||''),MKT?.regime==='bull'?'r':MKT?.regime==='bear'?'g':'']);else T.push([isUS(d.id)?'美股':DATA[d.id]?.mkt==='otc'?'上櫃':'上市','']);
+function tagsOf(d){const T=[],an=d.an,ch=chipsOf(d.id);const ai=AI&&AI.date===twToday()?(AI.items||[]).find(x=>x.id===d.id):null;if(ai)T.push([`AI ${AI.time}：${ai.action}`,AIC[ai.action]||'b']);if(d.id==='TAIEX')T.push(['大盤'+(MKT?.label||''),MKT?.regime==='bull'?'r':MKT?.regime==='bear'?'g':'']);else T.push([isUS(d.id)?'美股':DATA[d.id]?.mkt==='otc'?'上櫃':'上市','']);
  const p=an.pats.find(x=>x.st!=='in')||an.pats[0];if(p)T.push([p.nm+(p.st==='up'?' 突破':p.st==='dn'?' 跌破':''),p.st==='up'?'r':p.st==='dn'?'g':'b']);
  if(d.L){const s=d.L[2].v;T.push(['20日'+LN[s],s>0?'r':s<0?'g':''])}
  if(ch){let k=0;for(let i=ch.tot.length-1;i>=0&&ch.tot[i]>0;i--)k++;let j=0;for(let i=ch.tot.length-1;i>=0&&ch.tot[i]<0;i--)j++;if(k>=3)T.push([`法人連買 ${k} 日`,'a']);if(j>=3)T.push([`法人連賣 ${j} 日`,'g'])}
@@ -718,7 +719,7 @@ const ro=new ResizeObserver(()=>{if(!$('#v-stock').hidden){if(S.tab==='k')drawK(
 const mo=new MutationObserver(()=>route());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
 /* ---------- 設定 ---------- */
-$('#refBtn').addEventListener('click',()=>{$('#upd').textContent='更新中…';boot();pollLive()});
+$('#refBtn').addEventListener('click',()=>{$('#upd').textContent='更新中…';boot().then(loadIntra);pollLive()});
 $('#ghSave').addEventListener('click',async()=>{const repo=$('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('#ghTok').value.trim(),m=$('#syncMsg');
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){m.textContent='請填入「帳號/專案」和權杖。';return}
  try{localStorage.setItem('pr-gh',JSON.stringify({repo,tok}))}catch(e){m.textContent='這個瀏覽器無法儲存設定。';return}
@@ -732,7 +733,21 @@ async function autoFetch(){const g=ghCfg();if(!g||polling)return;const tw=new Da
  try{const r=await fetch(`https://api.github.com/repos/${g.repo}/actions/runs?status=in_progress&per_page=1&t=${Date.now()}`,{headers:ghH(g),cache:'no-store'});const j=r.ok?await r.json():null;
   if(j&&j.total_count){say('GitHub 正在更新資料，約一分鐘後自動重新整理。');setTimeout(()=>boot(),75000);return}say(needPx?'今天收盤資料還沒更新，正在自動抓取…':'正在補抓今天的融資維持率…');await ghRun([])}catch(e){say('自動更新失敗：'+e.message)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')autoFetch()});
-route();boot().then(()=>{autoFetch();startLive()});
+/* ---------- 盤中：快照報價＋Claude 盤中建議 ---------- */
+let AI=null,INTRA=null;const twNow=()=>new Date(Date.now()+(new Date().getTimezoneOffset()+480)*6e4),twToday=()=>ymd(twNow());
+const AIC={'進場候選':'r','續抱':'r','出場提醒':'g','減碼':'g','避開':'g','觀察':'b'};
+async function loadIntra(){const[it,ai]=await Promise.all([getFile('intraday.json'),getFile('ai.json')]);INTRA=it;AI=ai;const today=twToday();
+ if(it?.open&&it.date===today){const q={};for(const x of it.stocks||[])q[x.id]={p:x.p,y:x.y,chg:+(x.p-x.y).toFixed(2),pct:x.pct,o:x.o,h:x.h,l:x.l,v:x.v};const t=it.market?.taiex;if(t)q.TAIEX={p:t.p,y:+(t.p-t.chg).toFixed(2),chg:t.chg,pct:t.pct,h:t.h,l:t.l};LIVE={q,intra:it.time};applyLive();$('#upd').textContent=`盤中 ${it.time}`}
+ renderAI()}
+function renderAI(){const box=$('#aiBox');if(!box)return;if(!AI||AI.date!==twToday()){box.innerHTML='';return}
+ box.innerHTML=`<div class="note" id="aiCard" role="button" tabindex="0" style="margin:6px 14px 8px;cursor:pointer"><h3><span aria-hidden="true">🤖</span> AI 盤中建議 <span class="mu" style="font-size:13px;font-weight:400">${esc(AI.time)}</span></h3><p>${esc(AI.summary||'')}</p>${(AI.items||[]).length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${AI.items.slice(0,6).map(x=>`<span class="tag ${AIC[x.action]||''}">${esc(x.nm)}・${esc(x.action)}</span>`).join('')}</div>`:''}<p class="mu" style="font-size:12px;margin-top:6px">點開看完整分析</p></div>`}
+function aiSheet(){if(!AI)return;const g={};for(const x of AI.items||[])(g[x.action]=g[x.action]||[]).push(x);
+ sheet(`<h3>🤖 AI 盤中建議・${esc(AI.time)}<button class="ib" data-close aria-label="關閉">✕</button></h3><p style="margin:0 0 10px;font-weight:600">${esc(AI.summary||'')}</p>${AI.market?`<div class="note"><h3>大盤</h3><p style="white-space:pre-wrap">${esc(AI.market)}</p></div>`:''}
+ ${Object.entries(g).map(([a,L])=>`<h3 style="font-size:16px;margin:14px 0 4px">${esc(a)}</h3>${L.map(x=>`<div class="lvr" style="display:block"><b>${esc(x.nm)}</b> <span class="mu">${esc(x.id)}</span><p style="margin:4px 0 0;font-size:15px">${esc(x.reason)}</p></div>`).join('')}`).join('')}
+ ${AI.text?`<h3 style="font-size:16px;margin:14px 0 4px">完整分析</h3><p style="white-space:pre-wrap;font-size:15px">${esc(AI.text)}</p>`:''}<p class="mu" style="font-size:12px;margin-top:12px">由 Claude 依盤中報價與型態雷達的指標自動產生，僅供參考，不構成投資建議。報價是 ${esc(INTRA?.time||AI.time)} 的快照，不是即時。</p>`,false)}
+document.addEventListener('click',e=>{if(e.target.closest('#aiCard'))aiSheet()});
+route();boot().then(()=>{autoFetch();startLive();loadIntra()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){const h=twNow().getHours();if(h>=9&&h<14)loadIntra()}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

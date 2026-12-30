@@ -1,0 +1,29 @@
+name: notify
+# 推播：由 Claude 的盤中分析觸發，把建議推到手機（ntfy／Telegram）
+on:
+  workflow_dispatch:
+    inputs:
+      title: { description: '標題', required: true }
+      body: { description: '內容', required: true }
+permissions:
+  contents: read
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 推播
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+          APP_URL: ${{ vars.APP_URL }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+        run: |
+          node -e '
+          const t=process.env.TITLE,b=process.env.BODY;
+          (async()=>{
+            if(process.env.NTFY_TOPIC){const r=await fetch("https://ntfy.sh/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic:process.env.NTFY_TOPIC,title:t,message:b,tags:["robot"],...(process.env.APP_URL?{click:process.env.APP_URL}:{})})});console.log("ntfy",r.status)}
+            if(process.env.TG_TOKEN&&process.env.TG_CHAT){const r=await fetch(`https://api.telegram.org/bot${process.env.TG_TOKEN}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:process.env.TG_CHAT,text:t+"\n\n"+b})});console.log("tg",r.status)}
+          })()'
